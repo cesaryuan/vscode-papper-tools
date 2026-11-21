@@ -297,6 +297,8 @@ layout; it does not add the A4 reference or selection handles.
 
 Every button provides a hover description. Toolbar **Undo** and **Redo** use the
 same figure history as Ctrl+Z and Ctrl+Y; unavailable history actions are disabled.
+Use the eye icon (**Layout guides**) to hide or show the dashed figure outline
+and panel dividers on the canvas. This changes only the preview.
 
 To convert an existing `pandoc-crossref` group, put the cursor inside its
 `::: {#fig:...}` or `<div id="fig:...">` block and run
@@ -310,6 +312,7 @@ references in the current manuscript as main-figure references followed by
 their panel label. The saved figure then opens beside the manuscript. Save the
 updated Markdown before building. One workspace undo reverses the conversion,
 including creation of the SVG.
+New layouts start with 4 pt between panels, 6 pt between rows, and 2 pt of padding.
 
 If a panel has `caption-en`, its English caption appears on a new editable
 line under the main caption, with the same panel letter. An English caption

@@ -35,6 +35,14 @@ node("properties-toggle").addEventListener("click", () => {
   const open = node("properties-panel").classList.toggle("open");
   node("properties-toggle").setAttribute("aria-expanded", String(open));
 });
+const guidesToggle = node<HTMLButtonElement>("layout-guides");
+/** Toggle only the editor's guides so previewing never adds an undo step or changes the SVG. */
+guidesToggle.addEventListener("click", () => {
+  const visible = !board.classList.toggle("guides-hidden");
+  guidesToggle.setAttribute("aria-pressed", String(visible));
+  guidesToggle.firstElementChild.classList.toggle("codicon-eye", visible);
+  guidesToggle.firstElementChild.classList.toggle("codicon-eye-closed", !visible);
+});
 const measure = document.createElement("canvas").getContext("2d");
 let figure = createFigure(), revision = -1, sources: Record<string, string> = {};
 let lastValidFigure = structuredClone(figure);

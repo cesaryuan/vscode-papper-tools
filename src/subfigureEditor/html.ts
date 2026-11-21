@@ -33,6 +33,9 @@ export function buildSubfigureHtml(script: string, csp: string, icons = ""): str
   .selection{fill:none;stroke:#007acc;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
   #board .divider{cursor:col-resize;fill:transparent;stroke:none}#board .divider-line{stroke:#888;stroke-width:1;stroke-dasharray:4 4;pointer-events:none;vector-effect:non-scaling-stroke}
   #board .divider.horizontal{cursor:row-resize}
+  #board.guides-hidden [data-figure-background]{stroke:none}
+  #board.guides-hidden .divider,#board.guides-hidden .divider-line,#board.guides-hidden .snap-guide{display:none}
+  #layout-guides[aria-pressed=true]{border-color:var(--vscode-focusBorder,#007acc)}
   .panel-tools{position:fixed;z-index:6;display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--vscode-editorWidget-background,#252526);border:1px solid var(--vscode-widget-border,#666);border-radius:5px;box-shadow:0 2px 8px #0005}
   .panel-tools button{display:inline-flex;gap:5px;align-items:center}
   #format-bar{flex-wrap:nowrap;gap:2px}#format-bar button{min-width:26px;justify-content:center;padding:3px 5px}
@@ -64,6 +67,7 @@ export function buildSubfigureHtml(script: string, csp: string, icons = ""): str
   ${button("addImages", "Add images")}${button("addText", "Add text")}${button("arrange", "Auto arrange")}${button("renumber", "Renumber")}
   <label class="check" title="${htmlMessage("Automatically assign a, b, c… in visual order after edits. Turn off to keep custom labels.")}"><input id="auto-renumber" type="checkbox" checked>${htmlMessage("Auto renumber")}</label><span class="separator"></span>
   ${button("refresh", "Refresh images")}<input id="dpi" type="number" value="300" min="1" max="2400" style="width:65px" aria-label="${htmlMessage("PNG resolution (DPI)")}"><span>DPI</span>${button("export", "Export PNG")}
+  <button id="layout-guides" aria-pressed="true" aria-controls="board" aria-label="${htmlMessage("Layout guides")}" title="${htmlMessage("Show or hide the figure outline and panel divider guides")}"><span class="codicon codicon-eye" aria-hidden="true"></span></button>
   <button id="properties-toggle" aria-expanded="false" aria-controls="properties-panel" title="${htmlMessage("Show or hide figure properties")}"><span class="codicon codicon-settings-gear"></span>${htmlMessage("Properties")}</button></header>
   <main><aside><h2>${htmlMessage("Layout")}</h2><select id="layout-mode" aria-label="${htmlMessage("Layout mode")}"><option value="panels">${htmlMessage("Panel layout")}</option><option value="free">${htmlMessage("Free positioning")}</option></select>
   <p id="layout-help" class="muted layout-help"></p><div class="presets" aria-label="${htmlMessage("Layout presets")}">

@@ -6,6 +6,7 @@ All notable changes to Papper Tools are documented in this file.
 
 ### Changed
 
+- Use 4 pt panel gaps, 6 pt row gaps, and 2 pt padding for new layouts, and add a toolbar toggle for the dashed layout guides.
 - Preserve unnumbered layouts from `papper convert --svg` and let the editor show or hide panel labels for the whole figure.
 - Show the panel letter on both lines of bilingual subcaptions. An authored differing English letter stays in the caption.
 

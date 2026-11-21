@@ -629,6 +629,8 @@
   "Text formatting": "文字格式",
   "Show or hide figure properties": "显示或隐藏组合图属性",
   "Properties": "属性",
+  "Layout guides": "布局辅助线",
+  "Show or hide the figure outline and panel divider guides": "显示或隐藏组合图虚线框和子图分隔线",
   "Font size (pt)": "字号（pt）",
   "Apply default text to all": "将默认字体应用于全部",
   "Loading combination figure…": "正在加载组合图…",

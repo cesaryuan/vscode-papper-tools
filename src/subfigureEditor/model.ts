@@ -32,7 +32,7 @@ export type MeasureText = (run: RichRun, style: TextStyle) => number;
 export function createFigure(width = 160 * PT_PER_MM): FigureDocument {
   return { format: "papper-subfigure", version: 1, width, height: 85 * PT_PER_MM,
     autoHeight: true, embedded: false, autoRenumber: true, background: "white", font: { family: "Times New Roman", cjkFamily: DEFAULT_CHINESE_FONT, size: 10, color: "#000000", align: "center" },
-    layout: { mode: "rows", columns: 2, rows: [], weights: [], gap: 10, rowGap: 16, padding: 8 }, elements: [] };
+    layout: { mode: "rows", columns: 2, rows: [], weights: [], gap: 4, rowGap: 6, padding: 2 }, elements: [] };
 }
 
 /** Builds one intact source image with editable crop and attached caption. */
