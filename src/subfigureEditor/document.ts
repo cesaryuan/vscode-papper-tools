@@ -37,8 +37,13 @@ function restoreCompactFigure(figure: Omit<FigureDocument, "version"> & { versio
     }
     // A corner label is rendered before the caption, but is not one of its wrapped lines.
     const skipLabel = figure.showPanelLabels !== false && element.kind === "panel" && element.label && element.labelPosition.startsWith("top-");
-    element.lines = children.filter(child => child.localName === "text").slice(skipLabel ? 1 : 0)
-      .map(line => savedLine(line, element.style));
+    const caption = children.filter(child => child.localName === "text").slice(skipLabel ? 1 : 0);
+    element.lines = caption.map(line => savedLine(line, element.style));
+    if (element.kind === "panel" && caption.length) {
+      // The SVG baseline retains alignment without storing extra geometry in the layout JSON.
+      const offset = Number(caption[0].getAttribute("y")) - (element.y + element.height + element.gap + element.style.size);
+      if (Number.isFinite(offset) && offset > .001) element.captionOffset = offset;
+    }
   }
   return { ...figure, version: 1 };
 }

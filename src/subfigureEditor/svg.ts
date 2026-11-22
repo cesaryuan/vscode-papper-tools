@@ -1,4 +1,4 @@
-import { captionRuns, wrapText, type FigureDocument, type FigureElement, type Panel, type RichRun, type TextLine, type TextStyle } from "./model";
+import { captionRuns, captionTop, wrapText, type FigureDocument, type FigureElement, type Panel, type RichRun, type TextLine, type TextStyle } from "./model";
 import { fontSegments } from "./fonts";
 
 /** Escapes XML character data while leaving quotes readable in captions and layout JSON. */
@@ -44,7 +44,7 @@ function panelSvg(panel: Panel, source: string, prefix: string, showLabels: bool
       { ...panel.style, align: panel.labelPosition === "top-right" ? "right" : "left" }, prefix);
   }
   return result + textSvg(panel.lines ?? wrapText(captionRuns(panel, showLabels), panel.width, panel.style), panel.x,
-    panel.y + panel.height + panel.gap, panel.width, panel.style, prefix);
+    captionTop(panel), panel.width, panel.style, prefix);
 }
 
 /** Draws the same element graph for live editing, SVG files and raster export. */
@@ -62,6 +62,7 @@ function layoutMetadata(figure: FigureDocument): string {
     const sameStyle = (Object.keys({ ...figure.font, ...style }) as (keyof TextStyle)[]).every(key => style[key] === figure.font[key]);
     if (fields.kind === "panel") {
       delete fields.source;
+      delete fields.captionOffset;
       if (Object.values(fields.crop).every(value => value === 0)) delete fields.crop;
     }
     return sameStyle ? fields : { ...fields, style };

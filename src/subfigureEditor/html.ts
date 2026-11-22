@@ -33,6 +33,7 @@ export function buildSubfigureHtml(script: string, csp: string, icons = ""): str
   .selection{fill:none;stroke:#007acc;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
   #board .divider{cursor:col-resize;fill:transparent;stroke:none}#board .divider-line{stroke:#888;stroke-width:1;stroke-dasharray:4 4;pointer-events:none;vector-effect:non-scaling-stroke}
   #board .divider.horizontal{cursor:row-resize}
+  #board .row-grip{stroke-width:3;stroke-dasharray:none;stroke-linecap:round}
   #board.guides-hidden [data-figure-background]{stroke:none}
   #board.guides-hidden .divider,#board.guides-hidden .divider-line,#board.guides-hidden .snap-guide{display:none}
   #layout-guides[aria-pressed=true]{border-color:var(--vscode-focusBorder,#007acc)}

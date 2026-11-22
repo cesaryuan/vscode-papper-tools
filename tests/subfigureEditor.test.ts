@@ -15,7 +15,7 @@ import { hydrateFigure, portableFigure, assetDataUri, setEmbedded } from "../src
 import { setPngDpi } from "../src/subfigureEditor/png";
 import { SourceModuleFixture } from "./helpers/sourceModule";
 import { dockPanels, findDockTarget, panelRows, resizeRowPair, snapRowDivider, snapSelection } from "../src/subfigureEditor/layout";
-import { dockTreePanels, findTreeDock, nestedPanelPreset, resizeTreeDivider, syncPanelTree, treeGeometry, treePanelIds } from "../src/subfigureEditor/panelTree";
+import { dockTreePanels, findTreeDock, nestedPanelPreset, resizePanelRow, resizeTreeDivider, syncPanelTree, treeGeometry, treePanelIds } from "../src/subfigureEditor/panelTree";
 import { cropFromFrame, cropGeometry, dragCropFrame, panCropSource, whitespaceCrop } from "../src/subfigureEditor/crop";
 
 /** Applies independent source edits using their original UTF-16 offsets. */
@@ -23,6 +23,27 @@ function apply(text: string, edits: Array<{ start: number; end: number; text: st
   for (const edit of [...edits].sort((a, b) => b.start - a.start)) text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
   return text;
 }
+
+test("a short panel row snaps to the column above and keeps its width after reopening and docking", () => {
+  const figure = createFigure(340);
+  figure.layout.rows = [3, 1];
+  const panels = ["a", "b", "c", "d"].map(name => createPanel(figure, `${name}.png`, name, 1.5));
+  figure.elements.push(...panels);
+  arrangePanels(figure);
+  const [left, , moved, bottom] = panels;
+  const edge = left.x + left.width;
+  assert.equal(resizePanelRow(figure, bottom.id, edge - bottom.x - bottom.width + 2, 4), edge);
+  assert.equal(bottom.x, left.x);
+  assert(Math.abs(bottom.x + bottom.width - edge) < .001);
+  assert.equal(figure.elements.length, 4);
+  const reopened = parseFigureSvg(serializeFigure(figure));
+  arrangePanels(reopened);
+  assert(Math.abs(reopened.elements.find(element => element.id === bottom.id).width - left.width) < .001);
+  dockTreePanels(reopened, new Set([moved.id]), { scope: "panel", side: "right", anchor: bottom.id });
+  const newRow = [bottom.id, moved.id].map(id => reopened.elements.find(element => element.id === id));
+  assert.equal(newRow[0].y, newRow[1].y);
+  assert(Math.abs(newRow[1].x + newRow[1].width - edge) < .001);
+});
 
 /** Builds an actual mixed-ratio picture group with formatted captions for round-trip assertions. */
 function sample() {
@@ -513,6 +534,42 @@ test("default row widths give cropped images equal heights and manual divider pr
   const reopened = parseFigureSvg(serializeFigure(figure));
   arrangePanels(reopened);
   panelRows(reopened).flat().forEach((panel, index) => assert(Math.abs(panel.width - savedWidths[index]) < .001));
+});
+
+test("subcaptions with different fonts and gaps keep a common baseline after resizing and reopening", () => {
+  const figure = createFigure(340);
+  const panels = ["a", "b", "c", "d"].map((name, index) => createPanel(figure, `${name}.png`, name, 1 + index / 2));
+  figure.elements.push(...panels);
+  figure.layout.rows = [3, 1];
+  panels[0].caption = [{ text: "第一行很长的子题注，用于检验文字换行后，下一排的图片仍位于完整的题注下方" }];
+  panels[0].style.size = 14;
+  panels[1].gap = 16;
+  panels[2].labelPosition = "top-left";
+  panels[2].caption = [{ text: "Corner label stays on the picture" }];
+  /** Checks the visible SVG coordinates rather than the model's intermediate offsets. */
+  const assertBaseline = (svg: string): void => {
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const groups = Array.from(root.getElementsByTagName("g"));
+    const left = Array.from(groups[0].getElementsByTagName("text"));
+    const y = left[0].getAttribute("y");
+    assert(left.length > 1);
+    assert.equal(groups[1].getElementsByTagName("text")[0].getAttribute("y"), y);
+    assert.equal(groups[2].getElementsByTagName("text")[1].getAttribute("y"), y);
+    assert(Number(groups[3].getElementsByTagName("svg")[0].getAttribute("y")) > Number(left.at(-1).getAttribute("y")));
+  };
+  arrangePanels(figure);
+  assertBaseline(serializeFigure(figure));
+  const [a, b, c, d] = panels.map(({ id }) => ({ kind: "panel" as const, id }));
+  figure.layout.mode = "panels";
+  figure.layout.tree = { kind: "split", id: "s0", axis: "y", children: [
+    { kind: "split", id: "s1", axis: "x", children: [a, { kind: "split", id: "s2", axis: "x", children: [b, c] }] }, d,
+  ] };
+  arrangePanels(figure);
+  const reopened = parseFigureSvg(serializeFigure(figure));
+  assertBaseline(serializeFigure(reopened));
+  resizeFigure(reopened, 260);
+  arrangePanels(reopened);
+  assertBaseline(serializeFigure(reopened));
 });
 
 test("row divider changes adjacent proportions without changing other rows or losing edited panel content", () => {

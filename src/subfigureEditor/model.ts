@@ -12,7 +12,7 @@ export type Panel = {
   kind: "panel"; id: string; source: string; linkedSource?: string; name: string; ratio: number;
   x: number; y: number; width: number; height: number;
   label: string; labelPosition: "below" | "top-left" | "top-right" | "none"; repeatLabel?: boolean;
-  caption: RichRun[]; style: TextStyle; lines?: TextLine[]; crop: Crop; gap: number;
+  caption: RichRun[]; style: TextStyle; lines?: TextLine[]; crop: Crop; gap: number; captionOffset?: number;
 };
 export type SharedText = {
   kind: "text"; id: string; x: number; y: number; width: number;
@@ -107,11 +107,74 @@ export function wrapText(runs: RichRun[], width: number, style: TextStyle, measu
   return lines;
 }
 
+/** Finds the minimum space before and after the first caption baseline. */
+export function captionSpace(panel: Panel, lineCount: number): { leading: number; trailing: number } {
+  return lineCount ? { leading: panel.gap + panel.style.size, trailing: (lineCount * 1.25 - 1) * panel.style.size }
+    : { leading: 0, trailing: 0 };
+}
+
+/** Returns the text origin shared by the preview, inline editor and SVG export. */
+export function captionTop(panel: Panel): number {
+  return panel.y + panel.height + panel.gap + (panel.captionOffset ?? 0);
+}
+
+/** Aligns first baselines without moving or stretching the pictures. */
+function alignCaptionRow(row: Panel[]): void {
+  const visible = row.filter(panel => panel.lines?.length);
+  if (visible.length === 0) return;
+  const baseline = Math.max(...row.map(panel => panel.y + panel.height))
+    + Math.max(...visible.map(panel => captionSpace(panel, panel.lines.length).leading));
+  for (const panel of visible) {
+    const offset = baseline - (panel.y + panel.height + captionSpace(panel, panel.lines.length).leading);
+    if (offset > .00001) panel.captionOffset = offset;
+  }
+}
+
+/** Expands legacy row counts without relying on visual positions. */
+export function panelRows(figure: FigureDocument): Panel[][] {
+  const panels = figure.elements.filter((item): item is Panel => item.kind === "panel"), rows: Panel[][] = [];
+  for (let index = 0; index < panels.length;) {
+    const count = figure.layout.rows[rows.length] || figure.layout.columns;
+    rows.push(panels.slice(index, index + count));
+    index += count;
+  }
+  return rows;
+}
+
+/** Recomputes alignment for structured rows; a vertical split starts independent rows. */
+export function alignFigureCaptions(figure: FigureDocument): void {
+  if (figure.layout.mode === "free") return;
+  const panels = new Map<string, Panel>();
+  for (const element of figure.elements) if (element.kind === "panel") {
+    delete element.captionOffset;
+    panels.set(element.id, element);
+  }
+  /** Collects neighboring panels through horizontal splits without aligning across a stack. */
+  const collect = (node: PanelTree, row: Panel[]): void => {
+    if (node.kind === "panel") {
+      const panel = panels.get(node.id);
+      if (panel) row.push(panel);
+    }
+    else if (node.axis === "x") node.children.forEach(child => collect(child, row));
+    else for (const child of node.children) {
+      const independent: Panel[] = [];
+      collect(child, independent);
+      alignCaptionRow(independent);
+    }
+  };
+  if (figure.layout.mode === "panels" && figure.layout.tree) {
+    const row: Panel[] = [];
+    collect(figure.layout.tree, row);
+    alignCaptionRow(row);
+  } else panelRows(figure).forEach(alignCaptionRow);
+}
+
 /** Recomputes caption geometry without changing any manually placed picture coordinates. */
 export function reflowFigure(figure: FigureDocument, measure: MeasureText = estimateText): void {
   for (const element of figure.elements) {
     element.lines = wrapText(element.kind === "panel" ? captionRuns(element, figure.showPanelLabels) : element.runs, element.width, element.style, measure);
   }
+  alignFigureCaptions(figure);
   if (figure.autoHeight && figure.elements.length) {
     figure.height = Math.max(30, ...figure.elements.map((element) => element.y + elementHeight(element))) + figure.layout.padding;
   }
@@ -120,31 +183,30 @@ export function reflowFigure(figure: FigureDocument, measure: MeasureText = esti
 /** Includes attached text when aligning panels, finding overlaps or fitting the canvas. */
 export function elementHeight(element: FigureElement): number {
   const textHeight = (element.lines?.length ?? 0) * element.style.size * 1.25;
-  return element.kind === "panel" ? element.height + (textHeight ? element.gap + textHeight : 0) : Math.max(element.style.size * 1.25, textHeight);
+  return element.kind === "panel" ? (textHeight ? captionTop(element) - element.y + textHeight : element.height) : Math.max(element.style.size * 1.25, textHeight);
 }
 
 /** Arranges panels by explicit rows or column count, with optional per-panel width weights. */
 export function arrangePanels(figure: FigureDocument, measure: MeasureText = estimateText): void {
   if (figure.layout.mode === "panels") { arrangePanelTree(figure, measure); return; }
-  const panels = figure.elements.filter((element): element is Panel => element.kind === "panel");
-  const { padding, gap, rowGap, columns, rows, weights } = figure.layout;
-  let index = 0, rowIndex = 0, y = padding;
-  while (index < panels.length) {
-    const count = Math.max(1, Math.min(panels.length - index, rows[rowIndex] || columns));
-    const row = panels.slice(index, index + count);
+  const { padding, gap, rowGap, weights } = figure.layout;
+  let index = 0, y = padding;
+  for (const row of panelRows(figure)) {
     // Unspecified shares follow the cropped aspect ratio, giving actual images equal heights.
     const factors = row.map((panel, offset) => weights[index + offset] || visibleRatio(panel));
-    const available = Math.max(count, figure.width - 2 * padding - gap * (count - 1));
+    const available = Math.max(row.length, figure.width - 2 * padding - gap * (row.length - 1));
     const total = factors.reduce((a, b) => a + b, 0);
     const rowHeight = Math.max(...row.map((panel, offset) => available * factors[offset] / total / visibleRatio(panel)));
     let x = padding;
     for (let offset = 0; offset < row.length; offset++) {
       Object.assign(row[offset], { x, y, width: available * factors[offset] / total, height: rowHeight });
       row[offset].lines = wrapText(captionRuns(row[offset], figure.showPanelLabels), row[offset].width, row[offset].style, measure);
+      delete row[offset].captionOffset;
       x += row[offset].width + gap;
     }
+    if (figure.layout.mode !== "free") alignCaptionRow(row);
     y += Math.max(...row.map(elementHeight)) + rowGap;
-    index += count; rowIndex++;
+    index += row.length;
   }
   reflowFigure(figure, measure);
 }
@@ -234,6 +296,7 @@ export function validateFigure(value: unknown): asserts value is FigureDocument 
     /** Rejects duplicate or missing leaves so saving cannot silently discard panels in nested layouts. */
     const checkTree = (node: PanelTree): void => {
       if (!node?.id || seen.has(node.id)) throw new Error("Invalid panel layout tree");
+      if (node.widthFraction !== undefined && (!positive(node.widthFraction) || node.widthFraction > 1)) throw new Error("Invalid panel row width");
       seen.add(node.id);
       if (node.kind === "panel") { if (!panelIds.delete(node.id)) throw new Error("Unknown panel in layout"); }
       else if (node.kind === "split" && ["x", "y"].includes(node.axis) && node.children.length >= 2

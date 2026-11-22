@@ -1,10 +1,10 @@
 /** Manages nested panel splits, physical layout and divider gestures for structured figures. */
-import { captionRuns, elementHeight, estimateText, reflowFigure, visibleRatio, wrapText,
+import { captionRuns, captionSpace, elementHeight, estimateText, reflowFigure, visibleRatio, wrapText,
   type FigureDocument, type MeasureText, type Panel } from "./model";
 import { newElementId } from "./ids";
 
-export type PanelNode = { kind: "panel"; id: string };
-export type SplitNode = { kind: "split"; id: string; axis: "x" | "y"; children: PanelTree[]; weights?: number[] };
+export type PanelNode = { kind: "panel"; id: string; widthFraction?: number };
+export type SplitNode = { kind: "split"; id: string; axis: "x" | "y"; children: PanelTree[]; weights?: number[]; widthFraction?: number };
 export type PanelTree = PanelNode | SplitNode;
 export type Box = { x: number; y: number; width: number; height: number };
 export type TreeDivider = { split: string; index: number; axis: "x" | "y"; position: number; box: Box };
@@ -46,7 +46,8 @@ function prune(node: PanelTree | undefined, ids: Set<string>): PanelTree | undef
   if (!node) return undefined;
   if (node.kind === "panel") return ids.has(node.id) ? node : undefined;
   const items = node.children.map((child, index) => ({ node: prune(child, ids), weight: node.weights?.[index] })).filter((item) => item.node);
-  return items.length ? items.length === 1 ? items[0].node
+  const fraction = (node.widthFraction ?? 1) * (items[0]?.node.widthFraction ?? 1);
+  return items.length ? items.length === 1 ? { ...items[0].node, widthFraction: fraction < 1 ? fraction : undefined }
     : { ...node, children: items.map((item) => item.node), weights: node.weights ? items.map((item) => item.weight) : undefined } : undefined;
 }
 
@@ -71,23 +72,27 @@ export function arrangePanelTree(figure: FigureDocument, measure: MeasureText = 
   if (!tree) { reflowFigure(figure, measure); return; }
   const panels = new Map(figure.elements.filter((element): element is Panel => element.kind === "panel").map((panel) => [panel.id, panel]));
   const width = Math.max(1, figure.width - 2 * figure.layout.padding);
-  type Plan = { node: PanelTree; width: number; height: number; a: number; b: number; children?: Plan[] };
+  type RowSpace = ReturnType<typeof captionSpace> & { imageHeight: number };
+  type Plan = { node: PanelTree; width: number; slotWidth: number; height: number; a: number; b: number; row?: RowSpace; children?: Plan[] };
   /** Estimates the image-only proportions before accounting for fixed-size caption space. */
   const aspect = (node: PanelTree): number => node.kind === "panel" ? visibleRatio(panels.get(node.id))
     : node.axis === "x" ? node.children.reduce((sum, child) => sum + aspect(child), 0)
       : 1 / node.children.reduce((sum, child) => sum + 1 / aspect(child), 0);
   /** Measures actual widths before placing cells, avoiding caption feedback that collapses narrow columns. */
-  const plan = (node: PanelTree, availableWidth: number): Plan => {
+  const plan = (node: PanelTree, slotWidth: number): Plan => {
+    const fraction = node.widthFraction ?? 1;
+    const availableWidth = Math.max(1, slotWidth * fraction);
     if (node.kind === "panel") {
       const panel = panels.get(node.id), lines = wrapText(captionRuns(panel, figure.showPanelLabels), availableWidth, panel.style, measure);
-      const a = 1 / visibleRatio(panel), b = lines.length ? panel.gap + lines.length * panel.style.size * 1.25 : 0;
-      return { node, width: availableWidth, height: a * availableWidth + b, a, b };
+      const a = 1 / visibleRatio(panel), row = { imageHeight: a * availableWidth, ...captionSpace(panel, lines.length) };
+      const b = row.leading + row.trailing;
+      return { node, width: availableWidth, slotWidth, height: row.imageHeight + b, a: a * fraction, b, row };
     }
     const horizontal = node.axis === "x", gap = horizontal ? figure.layout.gap : figure.layout.rowGap;
     if (!horizontal) {
       const children = node.children.map((child) => plan(child, availableWidth));
-      return { node, width: availableWidth, height: children.reduce((sum, child) => sum + child.height, gap * (children.length - 1)),
-        a: children.reduce((sum, child) => sum + child.a, 0), b: children.reduce((sum, child) => sum + child.b, gap * (children.length - 1)), children };
+      return { node, width: availableWidth, slotWidth, height: children.reduce((sum, child) => sum + child.height, gap * (children.length - 1)),
+        a: fraction * children.reduce((sum, child) => sum + child.a, 0), b: children.reduce((sum, child) => sum + child.b, gap * (children.length - 1)), children };
     }
     const available = Math.max(node.children.length, availableWidth - gap * (node.children.length - 1));
     const ratios = node.weights ?? node.children.map(aspect), total = ratios.reduce((a, b) => a + b, 0);
@@ -104,9 +109,13 @@ export function arrangePanelTree(figure: FigureDocument, measure: MeasureText = 
       widths = shares.map((value) => minimum + (extra ? (value - minimum) / extra : 1 / shares.length) * remaining);
     }
     const children = node.children.map((child, index) => plan(child, widths[index]));
-    const height = Math.max(...children.map((child) => child.height));
+    // The largest picture, baseline gap and caption tail may belong to different panels.
+    const rowChildren = children.flatMap(child => child.row ? [child.row] : []);
+    const row = rowChildren.length ? { imageHeight: Math.max(...rowChildren.map(child => child.imageHeight)),
+      leading: Math.max(...rowChildren.map(child => child.leading)), trailing: Math.max(...rowChildren.map(child => child.trailing)) } : undefined;
+    const height = Math.max(...children.map((child) => child.height), row ? row.imageHeight + row.leading + row.trailing : 0);
     const inverse = children.reduce((sum, child) => sum + 1 / child.a, 0), a = 1 / inverse;
-    return { node, width: availableWidth, height, a, b: height - a * availableWidth, children };
+    return { node, width: availableWidth, slotWidth, height, a: a * fraction, b: height - a * availableWidth, row, children };
   };
   const root = plan(tree, width);
   /** Assigns whole cells while preserving captions and matching sibling region boundaries. */
@@ -117,14 +126,14 @@ export function arrangePanelTree(figure: FigureDocument, measure: MeasureText = 
       return;
     }
     const horizontal = item.node.axis === "x", gap = horizontal ? figure.layout.gap : figure.layout.rowGap;
-    const reserve = horizontal && item.node.children.every((child) => child.kind === "panel") ? Math.max(...item.children.map((child) => child.b)) : undefined;
+    const reserve = horizontal ? captionReserve ?? (item.row ? item.row.leading + item.row.trailing : undefined) : undefined;
     const shares = item.node.weights ?? item.children.map((child) => child.height), total = shares.reduce((a, b) => a + b, 0);
     const available = Math.max(item.children.length, height - gap * (item.children.length - 1));
     let cursor = horizontal ? x : y;
     item.children.forEach((child, index) => {
       const span = horizontal ? height : available * shares[index] / total;
       place(child, horizontal ? cursor : x, horizontal ? y : cursor, span, reserve);
-      cursor += (horizontal ? child.width : span) + gap;
+      cursor += (horizontal ? child.slotWidth : span) + gap;
     });
   };
   place(root, figure.layout.padding, figure.layout.padding, figure.autoHeight ? root.height : Math.max(1, figure.height - 2 * figure.layout.padding));
@@ -153,6 +162,37 @@ export function treeGeometry(figure: FigureDocument): { boxes: Map<string, Box>;
   };
   if (figure.layout.tree) visit(figure.layout.tree);
   return { boxes, dividers };
+}
+
+/** Returns the editable outer edges of the figure's top-level rows. */
+export function panelRowEdges(figure: FigureDocument): Array<{ node: PanelTree; box: Box }> {
+  const tree = figure.layout.tree ?? treeFromRows(structuredClone(figure));
+  if (!tree) return [];
+  const boxes = treeGeometry({ ...figure, layout: { ...figure.layout, tree } }).boxes;
+  /** Whole-figure docking can nest vertical row groups without changing their width. */
+  const rows = (node: PanelTree): PanelTree[] => node.kind === "split" && node.axis === "y" && !node.widthFraction
+    ? node.children.flatMap(rows) : [node];
+  return rows(tree).map(node => ({ node, box: boxes.get(node.id) }));
+}
+
+/** Change one row's occupied width, snapping to panel edges in other rows or the full width. */
+export function resizePanelRow(figure: FigureDocument, rowId: string, delta: number, tolerance: number,
+  previous?: number, measure?: MeasureText): number | undefined {
+  figure.layout.tree ??= treeFromRows(structuredClone(figure));
+  const row = panelRowEdges(figure).find(({ node }) => node.id === rowId);
+  if (!row) return undefined;
+  const ids = new Set(treePanelIds(row.node)), right = figure.width - figure.layout.padding;
+  const full = right - row.box.x, minimum = Math.min(full, Math.max(12, treePanelIds(row.node).length * (figure.layout.gap + 4)));
+  const desired = row.box.x + row.box.width + delta;
+  const edges = [right, ...figure.elements.filter(element => element.kind === "panel" && !ids.has(element.id))
+    .map(element => element.x + element.width)].filter(edge => edge >= row.box.x + minimum && edge <= right);
+  const captured = tolerance > 0 ? edges.find(edge => edge === previous && Math.abs(edge - desired) <= tolerance * 1.5)
+    ?? edges.filter(edge => Math.abs(edge - desired) <= tolerance).sort((first, second) => Math.abs(first - desired) - Math.abs(second - desired))[0] : undefined;
+  const width = Math.max(minimum, Math.min(full, (captured ?? desired) - row.box.x));
+  row.node.widthFraction = width < full - .001 ? width / full : undefined;
+  figure.layout.mode = "panels";
+  arrangePanelTree(figure, measure);
+  return captured;
 }
 
 /** Tests the actual painted cell or gutter instead of snapping across unrelated empty space. */
@@ -254,7 +294,10 @@ export function dockTreePanels(figure: FigureDocument, ids: Set<string>, target:
       }
       return { ...node, children: node.children.map(insert) };
     }
-    if (node.id === target.anchor) return split(figure, axis, before ? [inserted, node] : [node, inserted]);
+    if (node.id === target.anchor) {
+      const { widthFraction, ...child } = node;
+      return { ...split(figure, axis, before ? [inserted, child] : [child, inserted]), widthFraction };
+    }
     if (node.kind === "panel") return node;
     if (node.axis === axis && !node.weights && node.children.some((child) => child.id === target.anchor)) {
       const index = node.children.findIndex((child) => child.id === target.anchor);

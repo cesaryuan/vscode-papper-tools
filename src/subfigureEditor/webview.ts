@@ -5,7 +5,7 @@
  * reference affect only the view. User gestures commit through the host so
  * VS Code can manage native undo, dirty state, Save As and draft recovery.
  */
-import { A4, PT_PER_MM, createFigure, reflowFigure, resizeFigure, arrangePanels, alignElements,
+import { A4, PT_PER_MM, captionTop, createFigure, reflowFigure, resizeFigure, arrangePanels, alignElements,
   elementHeight, visibleRatio, renumberPanels, autoRenumberPanels, validateFigure,
   type FigureDocument, type FigureElement, type RichRun, type TextStyle, type Panel } from "./model";
 import { serializeFigure, renderElement, escapeXml, decimal } from "./svg";
@@ -14,7 +14,7 @@ import type { EditorMessage, HostMessage } from "./protocol";
 import { panelRows, resizeRowPair, snapRowDivider, snapSelection, type DividerSnap, type AlignmentGuide } from "./layout";
 import { BUTTON_HELP, FORMAT_HELP } from "./help";
 import { chineseUnicodeRange, DEFAULT_CHINESE_FONT, fontSegments, quotedFont } from "./fonts";
-import { dockTreePanels, prepareTreeDock, resizeTreeDivider, syncPanelTree, treeFromRows, treeGeometry,
+import { dockTreePanels, panelRowEdges, prepareTreeDock, resizePanelRow, resizeTreeDivider, syncPanelTree, treeFromRows, treeGeometry, treePanelIds,
   nestedPanelPreset, type Box, type TreeDock, type TreeDivider } from "./panelTree";
 import { cropGeometry, cropFromFrame, dragCropFrame, panCropSource, whitespaceCrop } from "./crop";
 
@@ -53,7 +53,7 @@ let inlineEdit: { id: string; part: CanvasTextPart; originalHtml: string } | und
 let pointer: { start: DOMPoint; original: FigureDocument; mode: "move" | "resize" | "dock" | "divider"; id: string; moved: boolean;
   textPart?: CanvasTextPart;
   ids: Set<string>; right?: string; target?: TreeDock; snap?: DividerSnap; guides?: AlignmentGuide[];
-  split?: string; index?: number; treeSnap?: ReturnType<typeof resizeTreeDivider> } | undefined;
+  split?: string; index?: number; treeSnap?: ReturnType<typeof resizeTreeDivider>; row?: string; rowSnap?: number } | undefined;
 let draggedId: string | undefined, editingText = false, textTimer: ReturnType<typeof setTimeout> | undefined;
 let dockSession: { hit: ReturnType<typeof prepareTreeDock>; target?: TreeDock; bounds?: Box } | undefined;
 let dragGhost: SVGGElement | undefined;
@@ -146,7 +146,7 @@ function renderCanvas(): void {
 function canvasElement(element: FigureElement): string {
   const markup = renderElement(element, imageSource, false, figure.showPanelLabels);
   if (element.lines?.length) return markup;
-  const y = element.y + (element.kind === "panel" ? element.height + element.gap : 0);
+  const y = element.kind === "panel" ? captionTop(element) : element.y;
   return markup.slice(0, -4) + `<rect class="empty-text-target" x="${element.x}" y="${y}" width="${element.width}" height="${element.style.size * 1.25}" fill="transparent"/></g>`;
 }
 
@@ -157,7 +157,17 @@ function canvasOverlays(display: FigureDocument): string {
     + (rowsMode() && display.layout.mode === "panels" ? treeGeometry(display).dividers.map(treeDividerSvg).join("") : rowsMode() ? panelRows(display).flatMap((row) => row.slice(0, -1).map((left, index) => {
       const right = row[index + 1], x = (left.x + left.width + right.x) / 2, hitWidth = Math.max(6 / zoom, figure.layout.gap);
       return `<line class="divider-line" x1="${x}" x2="${x}" y1="${left.y}" y2="${left.y + left.height}"/><rect class="divider" data-divider="${escapeXml(left.id)}" data-right="${escapeXml(right.id)}" x="${x - hitWidth / 2}" y="${left.y}" width="${hitWidth}" height="${left.height}"><title>${escapeXml(t("Drag to resize adjacent panels. Snap to common divisions, equal widths or heights, and other rows. Hold Alt to bypass snapping."))}</title></rect>`;
-    })).join("") : "");
+    })).join("") : "")
+    + (rowsMode() ? panelRowEdges(display).map(({ node, box }) => rowEdgeSvg(node.id, treePanelIds(node)[0], box)).join("") : "");
+}
+
+/** Displays a grab handle at the right edge of each row, centred over its outline. */
+function rowEdgeSvg(id: string, panelId: string, box: Box): string {
+  const scale = zoom * 96 / 72, x = box.x + box.width, middle = box.y + box.height / 2;
+  const hit = 10 / scale, half = Math.min(15 / scale, box.height / 2);
+  return `<line class="divider-line" x1="${x}" x2="${x}" y1="${box.y}" y2="${box.y + box.height}"/>`
+    + `<line class="divider-line row-grip" x1="${x}" x2="${x}" y1="${middle - half}" y2="${middle + half}"/>`
+    + `<rect class="divider" data-row-edge="${escapeXml(id)}" data-divider="${escapeXml(panelId)}" x="${x - hit / 2}" y="${middle - half}" width="${hit}" height="${2 * half}"><title>${escapeXml(t("Drag to change this row’s width. Snap to panel edges in other rows, or hold Alt to resize freely."))}</title></rect>`;
 }
 
 /** Draws a horizontal or vertical hit target for any nested split boundary. */
@@ -172,7 +182,9 @@ function snapGuides(display: FigureDocument): string {
   const divider = pointer?.snap ? `<g class="snap-guide"><line x1="${pointer.snap.x}" x2="${pointer.snap.x}" y1="0" y2="${display.height}"/><text x="${pointer.snap.x + 4}" y="10">${escapeXml(dividerSnapLabel(pointer.snap))}</text></g>` : "";
   const tree = pointer?.treeSnap;
   const treeGuide = tree ? `<g class="snap-guide"><line x1="${tree.axis === "x" ? tree.position : 0}" x2="${tree.axis === "x" ? tree.position : display.width}" y1="${tree.axis === "y" ? tree.position : 0}" y2="${tree.axis === "y" ? tree.position : display.height}"/><text x="${tree.axis === "x" ? tree.position + 4 : 4}" y="${tree.axis === "y" ? tree.position - 4 : 10}">${escapeXml(tree.label === "fraction" ? t(tree.axis === "x" ? "{0}% width" : "{0}% height", Math.round(tree.fraction * 1000) / 10) : t(tree.label === "aligned" ? "Aligned with another divider" : tree.label === "equal-height" ? "Equal image heights" : "Equal adjacent regions"))}</text></g>` : "";
-  return divider + treeGuide + (pointer?.guides ?? []).map((guide) => {
+  const row = pointer?.rowSnap;
+  const rowGuide = row === undefined ? "" : `<g class="snap-guide"><line x1="${row}" x2="${row}" y1="0" y2="${display.height}"/><text x="${row + 4}" y="10">${escapeXml(t("Aligned row edge"))}</text></g>`;
+  return divider + treeGuide + rowGuide + (pointer?.guides ?? []).map((guide) => {
     const label = t({ "canvas-edge": "Canvas edge", "canvas-center": "Canvas centre",
       "element-edge": "Element edge", "element-center": "Element centre" }[guide.kind]);
     return `<g class="snap-guide" data-axis="${guide.axis}">` + (guide.axis === "x"
@@ -524,7 +536,7 @@ function positionCanvasText(): void {
   const width = corner ? Math.min(element.width, Math.max(element.style.size * 4, measureRun({ text: panel.label }, panel.style) + 8)) : element.width;
   const right = corner && panel.labelPosition === "top-right";
   const point = new DOMPoint(element.x + (right ? element.width - width - 4 : corner ? 4 : 0),
-    element.y + (corner ? 2 : panel ? panel.height + panel.gap : 0)).matrixTransform(matrix);
+    corner ? element.y + 2 : panel ? captionTop(panel) : element.y).matrixTransform(matrix);
   Object.assign(canvasText.style, { left: `${point.x - bounds.left + viewport.scrollLeft}px`, top: `${point.y - bounds.top + viewport.scrollTop}px`,
     width: `${width * matrix.a}px`, minHeight: `${element.style.size * 1.25 * matrix.d}px`, fontSize: `${element.style.size * matrix.d}px`,
     textAlign: corner ? (right ? "right" : "left") : element.style.align, color: element.style.color, fontFamily: editorFont(element.style) });
@@ -701,6 +713,11 @@ function pointerMove(event: PointerEvent): void {
   }
   if (pointer.mode === "divider") {
     figure = structuredClone(pointer.original);
+    if (pointer.row) {
+      pointer.rowSnap = resizePanelRow(figure, pointer.row, dx,
+        !event.altKey && node<HTMLInputElement>("snap").checked ? 6 / (zoom * 96 / 72) : 0, pointer.rowSnap, measureRun);
+      patchCanvas(figure); return;
+    }
     if (pointer.split) {
       const divider = treeGeometry(pointer.original).dividers.find((item) => item.split === pointer.split && item.index === pointer.index);
       pointer.treeSnap = resizeTreeDivider(figure, pointer.split, pointer.index, divider.axis === "x" ? dx : dy,
@@ -742,12 +759,12 @@ function pointerEnd(event: PointerEvent): void {
   if (cropPointer) { pendingMove = event; flushPointerMove(); cropPointer = undefined; return; }
   if (!pointer) return;
   pendingMove = event; flushPointerMove();
-  const { moved, mode, textPart, id } = pointer;
+  const { moved, mode, textPart, id, row } = pointer;
   const target = pointer.target;
   if (mode === "dock" && target) dockTreePanels(figure, pointer.ids, target, measureRun);
   clearDrag();
   if (!moved && textPart) beginCanvasText(id, textPart, event);
-  else if (moved && (mode !== "dock" || target)) commit(mode === "dock" ? "Reorganise panel rows" : mode === "divider" ? "Resize row panels" : "Move or resize elements");
+  else if (moved && (mode !== "dock" || target)) commit(mode === "dock" ? "Reorganise panel rows" : row ? "Resize panel row" : mode === "divider" ? "Resize row panels" : "Move or resize elements");
   else if (mode === "dock") positionPanelTools();
   else renderCanvas();
 }
@@ -778,7 +795,7 @@ board.addEventListener("pointerdown", (event) => {
   event.preventDefault(); board.focus({ preventScroll: true }); board.setPointerCapture(event.pointerId);
   const mode = divider ? "divider" : resize ? "resize" : rowsMode() && selection().every((item) => item.kind === "panel") ? "dock" : "move";
   pointer = { start: figurePoint(event), original: mode === "dock" ? figure : structuredClone(figure), mode, id, moved: false, ids: new Set(selected), right: divider?.dataset.right,
-    split: divider?.dataset.split, index: Number(divider?.dataset.index),
+    split: divider?.dataset.split, index: Number(divider?.dataset.index), row: divider?.dataset.rowEdge,
     textPart: !event.shiftKey && selected.size === 1 && !resize && !divider ? canvasTextPart(target, selection()[0], event) : undefined };
   node("panel-tools").classList.add("hidden");
 });

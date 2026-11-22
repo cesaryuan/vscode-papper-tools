@@ -1,7 +1,7 @@
 /** VS Code custom-document entry point for creating, saving and restoring editable combination figures. */
 import * as vscode from "vscode";
 import * as path from "path";
-import { createFigure, createPanel, arrangePanels, autoRenumberPanels, reflowFigure, validateFigure, type FigureDocument, type Panel } from "./model";
+import { createFigure, createPanel, arrangePanels, alignFigureCaptions, autoRenumberPanels, reflowFigure, validateFigure, type FigureDocument, type Panel } from "./model";
 import { syncPanelTree } from "./panelTree";
 import { parseFigureSvg } from "./document";
 import { serializeFigure } from "./svg";
@@ -241,6 +241,7 @@ export class SubfigureEditorController implements vscode.CustomEditorProvider<Fi
       await this.sendState(document);
     } else if (message.type === "textLayout") {
       for (const element of document.figure.elements) if (message.lines[element.id]) element.lines = message.lines[element.id];
+      alignFigureCaptions(document.figure);
       if (document.figure.autoHeight && Number.isFinite(message.height) && message.height > 0) document.figure.height = message.height;
     } else if (message.type === "save") await vscode.commands.executeCommand("workbench.action.files.save");
     else if (message.type === "saveAs") await vscode.commands.executeCommand("workbench.action.files.saveAs");

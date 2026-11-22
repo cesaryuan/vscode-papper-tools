@@ -1,21 +1,10 @@
-import { arrangePanels, elementHeight, visibleRatio, type FigureDocument, type MeasureText, type Panel } from "./model";
+import { arrangePanels, elementHeight, panelRows, visibleRatio, type FigureDocument, type MeasureText } from "./model";
+export { panelRows } from "./model";
 
 export type DockTarget = { kind: "beside" | "row"; anchor: string; side: "before" | "after" };
 export type DividerSnap = { x: number; kind: "fraction" | "equal-width" | "equal-height" | "aligned"; fraction?: number };
 export type AlignmentGuide = { axis: "x" | "y"; position: number; anchor: number;
   kind: "canvas-edge" | "canvas-center" | "element-edge" | "element-center" };
-
-/** Expands the saved row counts without depending on screen coordinates or current zoom. */
-export function panelRows(figure: FigureDocument): Panel[][] {
-  const panels = figure.elements.filter((item): item is Panel => item.kind === "panel"), rows: Panel[][] = [];
-  let index = 0;
-  while (index < panels.length) {
-    const count = figure.layout.rows[rows.length] || figure.layout.columns;
-    rows.push(panels.slice(index, index + count));
-    index += count;
-  }
-  return rows;
-}
 
 /** Finds row-edge or panel-side docking zones, excluding the panels being moved. */
 export function findDockTarget(figure: FigureDocument, moving: Set<string>, x: number, y: number): DockTarget | undefined {

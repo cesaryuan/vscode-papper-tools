@@ -299,6 +299,13 @@ Every button provides a hover description. Toolbar **Undo** and **Redo** use the
 same figure history as Ctrl+Z and Ctrl+Y; unavailable history actions are disabled.
 Use the eye icon (**Layout guides**) to hide or show the dashed figure outline
 and panel dividers on the canvas. This changes only the preview.
+In Panel layout, drag the handle on a row's right edge to shorten the row
+and leave blank space on the right. The edge snaps to panel edges in other
+rows; hold Alt to drag without snapping. Drag it back to the figure's right
+edge to fill the width again.
+Subcaptions in the same Panel row start on the same baseline even with
+different font sizes or caption gaps. A longer caption wraps onto later lines
+and the row leaves room for it.
 
 To convert an existing `pandoc-crossref` group, put the cursor inside its
 `::: {#fig:...}` or `<div id="fig:...">` block and run
