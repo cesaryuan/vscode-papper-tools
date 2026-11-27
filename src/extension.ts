@@ -191,7 +191,13 @@ export function activate(context: vscode.ExtensionContext) {
       void vscode.window.showInformationMessage(t("Papper has been installed or updated."));
     } catch (error) {
       output.appendLine(`[Papper] Installation or update failed: ${String(error)}`);
-      void vscode.window.showErrorMessage(t("Could not install or update Papper: {0}", String(error)));
+      const showOutput = t("Show Papper Tools Output");
+      const message = t("Could not install or update Papper: {0}", error instanceof Error ? error.message : String(error));
+      void vscode.window.showErrorMessage(message, showOutput).then((action) => {
+        if (action === showOutput) {
+          output.show();
+        }
+      });
     } finally {
       papperMaintenanceRunning = false;
     }

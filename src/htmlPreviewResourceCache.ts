@@ -22,7 +22,7 @@ const CACHE_FORMAT_VERSION = "html-metafile-svg-v1";
  *
  * @param html Papper-generated HTML.
  * @param sourceDirectory Directory containing the Markdown source.
- * @param allowedRoot Papper project root allowed for resource reads.
+ * @param allowedRoots One or more directories allowed for metafile reads.
  * @param cacheDirectory Papper project's hidden cache directory for converted SVGs.
  * @param toWebviewUri Converts a cached SVG path to a Webview-safe URI.
  * @param output Extension output channel.
@@ -30,11 +30,12 @@ const CACHE_FORMAT_VERSION = "html-metafile-svg-v1";
 export async function cacheHtmlMetafileImages(
   html: string,
   sourceDirectory: string,
-  allowedRoot: string,
+  allowedRoots: string | readonly string[],
   cacheDirectory: string,
   toWebviewUri: CacheUriFactory,
   output: OutputChannelLike,
 ): Promise<HtmlMetafileRewriteResult> {
+  const normalizedAllowedRoots = typeof allowedRoots === "string" ? [allowedRoots] : allowedRoots;
   const imageTags = [...html.matchAll(/<img\b[^>]*>/gi)];
   let rewrittenHtml = html;
   let converted = 0;
@@ -54,9 +55,9 @@ export async function cacheHtmlMetafileImages(
     if (extension !== ".emf" && extension !== ".wmf") {
       continue;
     }
-    if (!isPathInsideDirectory(allowedRoot, sourcePath)) {
+    if (!normalizedAllowedRoots.some((root) => isPathInsideDirectory(root, sourcePath))) {
       unavailable += 1;
-      output.appendLine(`[HTML] Skipping metafile outside the Papper project: ${sourcePath}`);
+      output.appendLine(`[HTML] Skipping metafile outside allowed preview directories: ${sourcePath}`);
       continue;
     }
 

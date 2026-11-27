@@ -66,14 +66,15 @@ export async function renderSvgPreviewDataUri(document: { uri: vscode.Uri }, svg
  * Inlines directly linked images for HTML `<img>`, where the browser blocks
  * external image loads. Unlike hover rendering, this preserves raster quality.
  */
-export async function renderLinkedSvgDataUri(svgPath: string, projectRoot: string, output: OutputChannelLike): Promise<string | undefined> {
-  if (!isInsideDirectory(projectRoot, svgPath)) return undefined;
+export async function renderLinkedSvgDataUri(svgPath: string, allowedRoots: string | readonly string[], output: OutputChannelLike): Promise<string | undefined> {
+  const roots = normalizeAllowedRoots(allowedRoots);
+  if (!isInsideAnyDirectory(roots, svgPath)) return undefined;
   try {
-    const root = await fs.realpath(projectRoot);
+    const canonicalRoots = await resolveCanonicalRoots(roots);
     const canonicalPath = await fs.realpath(svgPath);
-    if (!isInsideDirectory(root, canonicalPath)) return undefined;
+    if (!isInsideAnyDirectory(canonicalRoots, canonicalPath)) return undefined;
     const source = await fs.readFile(canonicalPath);
-    const embedded = await embedLinkedSvgImages(source, svgPath, { root, projectRoot, output });
+    const embedded = await embedLinkedSvgImages(source, svgPath, { roots, canonicalRoots, output });
     return embedded && `${SVG_DATA_URI_PREFIX}${embedded.toString("base64")}`;
   } catch (error) {
     output.appendLine(`[HTML] Could not prepare SVG preview for ${svgPath}: ${formatError(error)}`);
@@ -81,7 +82,7 @@ export async function renderLinkedSvgDataUri(svgPath: string, projectRoot: strin
   }
 }
 
-type LinkedSvgContext = { root: string; projectRoot: string; output: OutputChannelLike };
+type LinkedSvgContext = { roots: readonly string[]; canonicalRoots: readonly string[]; output: OutputChannelLike };
 
 /** Embeds images relative to the outer SVG without following links inside any embedded SVG. */
 async function embedLinkedSvgImages(source: Buffer, svgPath: string, context: LinkedSvgContext): Promise<Buffer | undefined> {
@@ -98,10 +99,10 @@ async function embedLinkedSvgImages(source: Buffer, svgPath: string, context: Li
     if (!mimeType) continue;
 
     try {
-      // Match the Markdown Webview's project boundary even when a link follows a symlink.
-      const canonicalPath = isInsideDirectory(context.projectRoot, resource.filePath) && await fs.realpath(resource.filePath);
-      if (!canonicalPath || !isInsideDirectory(context.root, canonicalPath)) {
-        context.output.appendLine(`[HTML] Skipping SVG image outside the Papper project: ${resource.filePath}`);
+      // Match the Markdown Webview's allowed resource roots even when a link follows a symlink.
+      const canonicalPath = isInsideAnyDirectory(context.roots, resource.filePath) && await fs.realpath(resource.filePath);
+      if (!canonicalPath || !isInsideAnyDirectory(context.canonicalRoots, canonicalPath)) {
+        context.output.appendLine(`[HTML] Skipping SVG image outside allowed preview directories: ${resource.filePath}`);
         continue;
       }
       const bytes = await fs.readFile(canonicalPath);
@@ -123,10 +124,33 @@ async function embedLinkedSvgImages(source: Buffer, svgPath: string, context: Li
   return changed ? Buffer.from(new XMLSerializer().serializeToString(document)) : undefined;
 }
 
+/** Normalizes one or more allowed directory boundaries to resolved paths. */
+function normalizeAllowedRoots(allowedRoots: string | readonly string[]): string[] {
+  const list = typeof allowedRoots === "string" ? [allowedRoots] : allowedRoots;
+  return list.filter(Boolean).map((root) => path.resolve(root));
+}
+
+/** Resolves canonical paths for all existing allowed roots so symlink checks remain strict. */
+async function resolveCanonicalRoots(roots: readonly string[]): Promise<string[]> {
+  const resolved = await Promise.all(roots.map(async (root) => {
+    try {
+      return await fs.realpath(root);
+    } catch {
+      return undefined;
+    }
+  }));
+  return resolved.filter((root): root is string => Boolean(root));
+}
+
+/** Tests whether a path stays inside at least one allowed directory boundary. */
+function isInsideAnyDirectory(roots: readonly string[], filePath: string): boolean {
+  return roots.some((root) => isInsideDirectory(root, filePath));
+}
+
 /** Tests a resolved path against a directory boundary, rather than a string prefix. */
 function isInsideDirectory(root: string, filePath: string): boolean {
-  const relative = path.relative(root, filePath);
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  const relative = path.relative(path.resolve(root), path.resolve(filePath));
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
 /**

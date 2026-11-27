@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import { prepareHtmlPreviewKaTeX, buildHtmlPreviewCsp } from "../htmlPreviewCsp";
 import { resolveRelativePreviewResource } from "../imagePreview/pathResolver";
 import { renderLinkedSvgDataUri } from "../imagePreview/svgPreview";
+import { decodeHtmlResourceAttribute } from "./resourceRoots";
 import { PreviewScrollAnchors } from "./scrollAnchors";
 import { renderPreviewMath } from "./mathRendering";
 
@@ -68,25 +69,31 @@ export function countHtmlElements(html: string, elementName: string) {
  * @param sourceDirectory Directory containing the source Markdown file.
  */
 export function rewriteHtmlResourceUris(html: string, webview: vscode.Webview, sourceDirectory: string) {
-  return html.replace(/(\b(?:src|href)\s*=\s*["'])([^"']+)(["'])/gi, (match, prefix: string, value: string, suffix: string) => {
-    const resource = resolveRelativePreviewResource(sourceDirectory, decodeResourceAttribute(value));
+  return html.replace(/(\b(?:src|href)\s*=\s*)(["'])(.*?)\2/gi, (match, prefix: string, quote: string, value: string) => {
+    if (!value) return match;
+    const resource = resolveRelativePreviewResource(sourceDirectory, decodeHtmlResourceAttribute(value));
     if (!resource) return match;
     const uri = `${webview.asWebviewUri(vscode.Uri.file(resource.filePath)).toString()}${resource.suffix}`;
-    return `${prefix}${escapeResourceAttribute(uri)}${suffix}`;
+    return `${prefix}${quote}${escapeResourceAttribute(uri)}${quote}`;
   });
 }
 
 /** Replaces only SVG image sources that need embedding, leaving normal `<img>` layout and lightbox behavior intact. */
-export async function embedHtmlLinkedSvgImages(html: string, sourceDirectory: string, projectRoot: string, output: Pick<vscode.OutputChannel, "appendLine">): Promise<string> {
+export async function embedHtmlLinkedSvgImages(
+  html: string,
+  sourceDirectory: string,
+  allowedRoots: string | readonly string[],
+  output: Pick<vscode.OutputChannel, "appendLine">,
+): Promise<string> {
   const rendered = new Map<string, string | undefined>();
   const parts: string[] = [];
   let offset = 0;
   for (const match of html.matchAll(/(<img\b(?:[^"'<>]|"[^"]*"|'[^']*')*?\s+src\s*=\s*)(["'])(.*?)\2/gi)) {
     const [attribute, prefix, quote, value] = match;
-    const resource = resolveRelativePreviewResource(sourceDirectory, decodeResourceAttribute(value));
+    const resource = resolveRelativePreviewResource(sourceDirectory, decodeHtmlResourceAttribute(value));
     if (!resource || path.extname(resource.filePath).toLowerCase() !== ".svg") continue;
     if (!rendered.has(resource.filePath)) {
-      rendered.set(resource.filePath, await renderLinkedSvgDataUri(resource.filePath, projectRoot, output));
+      rendered.set(resource.filePath, await renderLinkedSvgDataUri(resource.filePath, allowedRoots, output));
     }
     const dataUri = rendered.get(resource.filePath);
     if (!dataUri) continue;
@@ -101,18 +108,6 @@ export async function embedHtmlLinkedSvgImages(html: string, sourceDirectory: st
 /** Escapes a resource URI for an HTML attribute regardless of its quote style. */
 function escapeResourceAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-/** Decodes resource attribute entities before interpreting URL components. */
-function decodeResourceAttribute(value: string): string {
-  return value.replace(/&(?:amp|quot|apos|lt|gt|#\d+|#x[0-9a-f]+);/gi, (entity) => {
-    const named: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&apos;": "'", "&lt;": "<", "&gt;": ">" };
-    const normalized = entity.toLowerCase();
-    if (named[normalized]) return named[normalized];
-    const hexadecimal = normalized.startsWith("&#x");
-    const code = Number.parseInt(normalized.slice(hexadecimal ? 3 : 2, -1), hexadecimal ? 16 : 10);
-    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : entity;
-  });
 }
 
 /**

@@ -31,10 +31,10 @@ class PreviewPanel {
   readonly webview: object;
 
   /** Records host rendering while retaining acknowledgement control for race tests. */
-  constructor() {
+  constructor(initialOptions: vscode.WebviewOptions = {}) {
     const panel = this;
     this.webview = {
-      options: {}, cspSource: "webview:",
+      options: { ...initialOptions }, cspSource: "webview:",
       /** Reads the current displayed HTML. */
       get html() { return panel.html; },
       /** Records complete document replacements. */
@@ -66,6 +66,9 @@ class PreviewFixture {
   conversionGate: ReturnType<typeof deferred<string>> | undefined;
   preparationGate: ReturnType<typeof deferred<void>> | undefined;
   projectGate: ReturnType<typeof deferred<void>> | undefined;
+  nextHtml: string | undefined;
+  workspaceFolders: vscode.WorkspaceFolder[] = [];
+  projectRootOverride: vscode.Uri | undefined;
 
   /** Substitutes editor UI, conversion, and image work while keeping the controller intact. */
   constructor() {
@@ -73,13 +76,18 @@ class PreviewFixture {
     const host = {
       workspace: {
         textDocuments: this.documents,
+        get workspaceFolders() { return fixture.workspaceFolders; },
         /** Returns sources selected by public command URI. */
         async openTextDocument(uri: vscode.Uri) { return fixture.documents.find((document) => document.uri.fsPath === uri.fsPath); },
       },
       window: {
         visibleTextEditors: [] as vscode.TextEditor[],
         /** Creates an independent panel each time the previous panel is closed. */
-        createWebviewPanel() { const panel = new PreviewPanel(); fixture.panels.push(panel); return panel; },
+        createWebviewPanel(_viewType: string, _title: string, _column: number, options?: vscode.WebviewOptions) {
+          const panel = new PreviewPanel(options);
+          fixture.panels.push(panel);
+          return panel;
+        },
         /** Captures errors so obsolete failures can be asserted not to disturb the user. */
         showErrorMessage(message: string) { fixture.errors.push(message); },
       },
@@ -100,7 +108,7 @@ class PreviewFixture {
           const gate = fixture.projectGate;
           fixture.projectGate = undefined;
           await gate?.promise;
-          return { rootUri: fileUri("") };
+          return { rootUri: fixture.projectRootOverride ?? fileUri("") };
         },
         /** Leaves tool installation out of preview lifecycle tests. */
         async isPapperBuildAvailable() { return true; },
@@ -112,7 +120,10 @@ class PreviewFixture {
           fixture.conversions.push(path.basename(source));
           const gate = fixture.conversionGate;
           fixture.conversionGate = undefined;
-          return gate ? gate.promise : `<p>${text}</p>`;
+          if (gate) return gate.promise;
+          const html = fixture.nextHtml;
+          fixture.nextHtml = undefined;
+          return html ?? `<p>${text}</p>`;
         }
         /** Keeps shared-service shutdown out of the controller test. */ dispose(): void {}
       } },
@@ -256,3 +267,28 @@ test("preview closure isolates a replacement panel from old builds", closesAndRe
 test("preview source switching cancels obsolete acknowledgement waits", switchesDuringAcknowledgement);
 test("rapid preview source switches build the final queued document", keepsLatestOfMultipleSources);
 test("preview source switching discards a pending project lookup", switchesDuringProjectLookup);
+
+/** Verifies the preview grants Webview localResourceRoots for parent-relative images on initial render and live edits. */
+async function expandsLocalResourceRootsForParentImages(): Promise<void> {
+  const fixture = new PreviewFixture();
+  const doc = fixture.document(path.join("assets", "libemf2svg", "test.md"));
+  fixture.projectRootOverride = fileUri(path.join("assets", "libemf2svg"));
+  fixture.nextHtml = '<figure><img src="../icon.png" alt="icon"></figure>';
+  await fixture.controller.buildActiveMarkdownHtml(doc.uri);
+
+  const panel = fixture.panels[0];
+  const initialRoots = ((panel.webview as vscode.Webview).options.localResourceRoots ?? []).map((uri) => uri.fsPath);
+  assert.deepEqual(initialRoots, [fileUri("assets").fsPath]);
+
+  panel.listener({ type: "ready" });
+  fixture.nextHtml = '<figure><img src="../icon.png"><img src="../../shared/fig.png"></figure>';
+  const update = fixture.controller.buildActiveMarkdownHtml(doc.uri);
+  await settle();
+  const updatedRoots = ((panel.webview as vscode.Webview).options.localResourceRoots ?? []).map((uri) => uri.fsPath);
+  assert.deepEqual(updatedRoots, [fileUri("assets").fsPath, fileUri("shared").fsPath]);
+  panel.listener({ type: "previewUpdateFinished", detail: panel.messages[0].token });
+  await update;
+  fixture.controller.dispose();
+}
+
+test("preview expands localResourceRoots for parent-relative images on initial load and updates", expandsLocalResourceRootsForParentImages);

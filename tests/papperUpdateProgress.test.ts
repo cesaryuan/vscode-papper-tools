@@ -101,17 +101,22 @@ test("preserves process execution without a progress reporter", async () => {
   assert.deepEqual(fixture.messages, []);
 });
 
-function maintenanceFixture(useMirror = false) {
+/** Simulates uv-managed maintenance with optional failures from both index attempts. */
+function maintenanceFixture(useMirror = false, usualIndexFailure?: string) {
   const bin = path.join(path.parse(process.cwd()).root, "papper-progress-fixture-bin");
-  let attempts = 0;
   return processFixture((child, args) => {
     if (args.includes("dir")) {
       child.stdout.write(`${bin}\n`);
     } else {
-      attempts++;
-      child.stderr.write(attempts === 1 && useMirror ? "Mirror unavailable\n" : "Updated papper\n");
+      const failure = args.includes("--default-index") ? "Mirror unavailable" : usualIndexFailure;
+      if (failure) {
+        child.stderr.write(`${failure}\n`);
+        child.emit("close", 1);
+        return;
+      }
+      child.stderr.write("Updated papper\n");
     }
-    child.emit("close", useMirror && args.includes("--default-index") ? 1 : 0);
+    child.emit("close", 0);
   }, {
     "fs/promises": {
       stat: async (filename: string) => {
@@ -144,6 +149,23 @@ test("mirror fallback continues reporting progress from the retried installation
   assert.deepEqual(fixture.messages, ["Mirror unavailable", "Updated papper"]);
   assert.ok(fixture.calls.some((args) => args.includes("--default-index")));
   assert.ok(fixture.calls.some((args) => args.join(" ") === "tool install papper --upgrade"));
+});
+
+test("failed maintenance reports both index failures without losing the full uv output", async () => {
+  const fixture = maintenanceFixture(true, "error: Failed to fetch https://pypi.org/simple/papper/\n  Caused by: tls handshake eof");
+  await assert.rejects(fixture.utils.installOrUpdatePapper(fixture.output, fixture.progress), (error: Error) => {
+    assert.match(error.message, /mirror\.example.*Mirror unavailable/);
+    assert.match(error.message, /usual index.*tls handshake eof/);
+    assert.doesNotMatch(error.message, /Failed to fetch|exited with code/);
+    return true;
+  });
+  assert.match(fixture.logs.join(""), /Failed to fetch https:\/\/pypi\.org\/simple\/papper\//);
+});
+
+test("failed maintenance explains when the CERNET mirror was skipped", async () => {
+  const fixture = maintenanceFixture(false, "Network unavailable");
+  await assert.rejects(fixture.utils.installOrUpdatePapper(fixture.output, fixture.progress),
+    /mirror\.example.*skipped.*UTC\+8.*Network unavailable/);
 });
 
 test("automatic upgrade forwards command output to notification progress and the output channel", async () => {

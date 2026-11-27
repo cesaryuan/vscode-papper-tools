@@ -11,6 +11,7 @@ import { isBuildableMarkdownDocument } from "../vscodeUtils";
 import { HtmlPreviewClickNavigation, type HtmlPreviewBlockDescriptor, type HtmlPreviewClickMessage } from "./clickNavigation";
 import { HtmlPreviewScrollSync, type HtmlPreviewMessage } from "./scrollSync";
 import { HtmlPreviewEditorScrollIntent } from "./editorScrollIntent";
+import { areResourceRootsEqual, collectHtmlPreviewResourceRoots, normalizePreviewResourceRoots } from "./resourceRoots";
 import { countHtmlElements, createNonce, embedHtmlLinkedSvgImages, injectHtmlPreviewBridge, removeTemporaryMarkdownDirectory, rewriteHtmlResourceUris, waitForWebviewUpdate } from "./webview";
 
 /** Owns Papper Markdown HTML builds, preview panel lifecycle, and refresh scheduling. */
@@ -206,6 +207,8 @@ export class PapperMarkdownPreviewController {
     }
     this.htmlPreviewDocumentUri = document.uri;
     this.htmlPreviewSourceVersion = undefined;
+    const baseResourceRoots = getBaseHtmlPreviewResourceRoots(project.rootUri.fsPath, path.dirname(document.uri.fsPath))
+      .map((root) => vscode.Uri.file(root));
     if (this.htmlPreviewPanel) {
       if (sourceChanged) {
         // A previous document's DOM must not remain clickable under the new source URI.
@@ -216,7 +219,7 @@ export class PapperMarkdownPreviewController {
       this.htmlPreviewPanel.webview.options = {
         ...this.htmlPreviewPanel.webview.options,
         enableScripts: true,
-        localResourceRoots: [project.rootUri],
+        localResourceRoots: baseResourceRoots,
       };
       this.htmlPreviewPanel.reveal(vscode.ViewColumn.Beside, true);
       return;
@@ -229,7 +232,7 @@ export class PapperMarkdownPreviewController {
       {
         enableScripts: true,
         retainContextWhenHidden: true,
-        localResourceRoots: [project.rootUri],
+        localResourceRoots: baseResourceRoots,
       },
     );
     this.htmlPreviewPanel = panel;
@@ -383,17 +386,29 @@ export class PapperMarkdownPreviewController {
     const started = performance.now();
     const sourceDirectory = path.dirname(document.uri.fsPath);
     const projectRoot = project.rootUri.fsPath;
+    const resourceRoots = collectHtmlPreviewResourceRoots(
+      html,
+      sourceDirectory,
+      getBaseHtmlPreviewResourceRoots(projectRoot, sourceDirectory),
+    );
+    if (!areResourceRootsEqual(panel.webview.options.localResourceRoots, resourceRoots)) {
+      panel.webview.options = {
+        ...panel.webview.options,
+        enableScripts: true,
+        localResourceRoots: resourceRoots.map((root) => vscode.Uri.file(root)),
+      };
+    }
     const cachedHtml = await cacheHtmlMetafileImages(
       html,
       sourceDirectory,
-      projectRoot,
+      resourceRoots,
       path.join(projectRoot, ".pmt", "cache", "html-preview", "metafile-svg"),
       (filePath) => panel.webview.asWebviewUri(vscode.Uri.file(filePath)).toString(),
       this.output,
     );
 
     if (!this.isCurrentHtmlBuild(panel, document, sourceVersion, buildId)) return;
-    const svgHtml = await embedHtmlLinkedSvgImages(cachedHtml.html, sourceDirectory, projectRoot, this.output);
+    const svgHtml = await embedHtmlLinkedSvgImages(cachedHtml.html, sourceDirectory, resourceRoots, this.output);
     if (!this.isCurrentHtmlBuild(panel, document, sourceVersion, buildId)) return;
     const rewrittenHtml = rewriteHtmlResourceUris(svgHtml, panel.webview, sourceDirectory);
     if (countHtmlElements(html, "style") !== countHtmlElements(rewrittenHtml, "style")) {
@@ -431,6 +446,14 @@ export class PapperMarkdownPreviewController {
       this.scrollSync.syncFromEditor(this.htmlPreviewPanel, this.htmlPreviewDocumentUri, sourceEditor);
     }
   }
+}
+
+/** Collects baseline local resource roots for the active document, project, and workspace folders. */
+function getBaseHtmlPreviewResourceRoots(projectRoot: string, sourceDirectory: string): string[] {
+  const workspaceRoots = (vscode.workspace.workspaceFolders ?? [])
+    .filter((folder) => folder.uri.scheme === "file")
+    .map((folder) => folder.uri.fsPath);
+  return normalizePreviewResourceRoots([projectRoot, sourceDirectory, ...workspaceRoots]);
 }
 
 /** Compares two file URIs using platform-aware filesystem path rules. */

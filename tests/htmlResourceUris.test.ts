@@ -20,18 +20,50 @@ function preservesResourceUrlComponents(): void {
     /** Uses standard file-URL escaping to model asWebviewUri's treatment of literal filenames. */
     asWebviewUri(uri: vscode.Uri) { return pathToFileURL(uri.fsPath); },
   } as unknown as vscode.Webview;
-  const html = module.rewriteHtmlResourceUris('<img src="assets/figure%201.png?v=2&amp;theme=dark#panel"><a href="chapter.html#results">Go</a><img src="a&#38;b%23c.png"><img src="literal%ZZ.png">', webview, source);
+  const html = module.rewriteHtmlResourceUris('<img src="assets/figure%201.png?v=2&amp;theme=dark#panel"><a href="chapter.html#results">Go</a><img src="a&#38;b%23c.png"><img src="literal%ZZ.png"><img src="../parent/Bob\'s%20fig.png">', webview, source);
   assert.deepEqual(resolvedPaths, [
     path.join(source, "assets", "figure 1.png"), path.join(source, "chapter.html"),
     path.join(source, "a&b#c.png"), path.join(source, "literal%ZZ.png"),
+    path.resolve(source, "..", "parent", "Bob's fig.png"),
   ]);
   assert.ok(html.includes(`${pathToFileURL(resolvedPaths[0])}?v=2&amp;theme=dark#panel`));
   assert.ok(html.includes(`${pathToFileURL(resolvedPaths[1])}#results`));
+  assert.ok(html.includes(pathToFileURL(resolvedPaths[4]).toString().replace(/'/g, "&#39;")));
   const external = '<a href="#local">Local</a><img src="https://example.com/a.png"><img src="data:image/png;base64,eA==">';
   assert.equal(module.rewriteHtmlResourceUris(external, webview, source), external);
 }
 
 test("HTML resources decode filenames and retain query/fragment components", preservesResourceUrlComponents);
+
+/** Verifies parent-relative embedded resources expand localResourceRoots without exposing `<a href>` targets. */
+function collectsParentRelativeResourceRoots(): void {
+  const workspace = path.resolve("resource-root-fixture");
+  const sourceDirectory = path.join(workspace, "assets", "libemf2svg");
+  const module = new SourceModuleFixture({ vscode: {} }).load<typeof import("../src/papperMarkdownPreview/resourceRoots")>(
+    "src/papperMarkdownPreview/resourceRoots.ts",
+  );
+
+  // Inside a workspace, `../icon.png` is already covered by the workspace root.
+  const insideWorkspace = module.collectHtmlPreviewResourceRoots(
+    '<figure><img src="../icon.png" alt="icon"></figure><a href="../../../secret/doc.md">Link</a>',
+    sourceDirectory,
+    [sourceDirectory, workspace],
+  );
+  assert.deepEqual(insideWorkspace, [workspace]);
+
+  // Outside any workspace (or above the workspace root), `../` image directories are added.
+  const standaloneRoots = module.collectHtmlPreviewResourceRoots(
+    '<figure><img src="../icon.png"><img src="../../shared/fig%201.png?v=1#top"><img src="https://example.com/a.png"><a href="../../unrelated/note.md">Note</a></figure>',
+    sourceDirectory,
+    [sourceDirectory],
+  );
+  assert.deepEqual(standaloneRoots, [
+    path.join(workspace, "assets"),
+    path.join(workspace, "shared"),
+  ]);
+}
+
+test("HTML preview collects minimal localResourceRoots for parent-relative images", collectsParentRelativeResourceRoots);
 
 /** Decodes an SVG image source for inspecting the artwork delivered to the preview. */
 function parseEmbeddedSvg(dataUri: string) {
@@ -78,3 +110,50 @@ async function embedsLinkedSvgPanels(context: TestContext): Promise<void> {
 }
 
 test("Markdown preview embeds directly linked images at full quality without following nested SVG links", embedsLinkedSvgPanels);
+
+/** Verifies parent-relative SVGs and metafiles work across multiple allowed preview roots while rejecting outside paths. */
+async function allowsParentRelativeSvgAndMetafileAcrossRoots(context: TestContext): Promise<void> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pmt-parent-rel-"));
+  context.after(() => fs.rm(root, { recursive: true, force: true }));
+  const manuscript = path.join(root, "assets", "libemf2svg");
+  const assets = path.join(root, "assets");
+  const forbidden = path.join(root, "forbidden");
+  await fs.mkdir(manuscript, { recursive: true });
+  await fs.mkdir(forbidden, { recursive: true });
+
+  const raster = await fs.readFile(path.resolve(__dirname, "../assets/icon.png"));
+  const emf = await fs.readFile(path.resolve(__dirname, "../test_project/assets/document-icon.emf"));
+  await Promise.all([
+    fs.writeFile(path.join(assets, "icon.png"), raster),
+    fs.writeFile(path.join(assets, "combined.svg"), '<svg xmlns="http://www.w3.org/2000/svg"><image href="icon.png"/></svg>'),
+    fs.writeFile(path.join(assets, "diagram.emf"), emf),
+    fs.writeFile(path.join(forbidden, "secret.emf"), emf),
+    fs.writeFile(path.join(forbidden, "secret.svg"), '<svg xmlns="http://www.w3.org/2000/svg"><image href="../assets/icon.png"/></svg>'),
+  ]);
+
+  const webviewModule = new SourceModuleFixture({ vscode: {} }).load<typeof import("../src/papperMarkdownPreview/webview")>("src/papperMarkdownPreview/webview.ts");
+  const cacheModule = new SourceModuleFixture({ vscode: {} }).load<typeof import("../src/htmlPreviewResourceCache")>("src/htmlPreviewResourceCache.ts");
+  const output = { appendLine() {} };
+
+  const svgHtml = await webviewModule.embedHtmlLinkedSvgImages(
+    '<img src="../combined.svg"><img src="../../forbidden/secret.svg">',
+    manuscript,
+    [manuscript, assets],
+    output,
+  );
+  assert.match(svgHtml, /^<img src="data:image\/svg\+xml;base64,[^"]+"><img src="\.\.\/\.\.\/forbidden\/secret\.svg">$/);
+
+  const metafileResult = await cacheModule.cacheHtmlMetafileImages(
+    '<img src="../diagram.emf"><img src="../../forbidden/secret.emf">',
+    manuscript,
+    [manuscript, assets],
+    path.join(manuscript, ".pmt", "cache"),
+    (filePath) => `webview:${filePath}`,
+    output,
+  );
+  assert.equal(metafileResult.converted, 1);
+  assert.equal(metafileResult.unavailable, 1);
+  assert.match(metafileResult.html, /<img src="webview:[^"]+\.svg"><img src="\.\.\/\.\.\/forbidden\/secret\.emf">/);
+}
+
+test("Markdown preview supports parent-relative linked SVGs and metafiles within allowed roots", allowsParentRelativeSvgAndMetafileAcrossRoots);

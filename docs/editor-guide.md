@@ -89,6 +89,8 @@ If installation through the CERNET mirror fails, the extension retries `uv tool 
 
 Run **Papper Tools: Install or Update Papper** from the Command Palette (`Ctrl+Shift+P`) to install Papper with uv when it is missing or update the uv-managed Papper installation. The command is available without an open Markdown file and requires `uv` on PATH. Progress appears in a notification and the **Papper Tools** output channel. On Simplified Chinese systems in UTC+8, the command first uses the CERNET PyPI mirror and falls back to the normal index if the mirror fails. If the active Papper executable is managed by another package manager, the command asks you to update it with that manager.
 
+If the index attempts fail, the notification shows whether the CERNET mirror was skipped or failed and summarizes the error from each attempt. Select **Show Papper Tools Output** for the full uv logs.
+
 ## HTML preview
 
 Save the Markdown file once, then use **Papper Tools: Preview Markdown (Papper HTML)**. The side preview includes current unsaved changes, follows source scrolling and cursor navigation, and lets you double-click an image to zoom it. Separate manuscript projects use their own local preview service.

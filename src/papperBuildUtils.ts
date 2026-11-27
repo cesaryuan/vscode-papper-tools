@@ -263,22 +263,31 @@ async function installPapperTool(output: vscode.OutputChannel, upgrade = false, 
   if (upgrade) {
     installArgs.push("--upgrade");
   }
-  const fallbackArgs = [...installArgs];
   const systemLocale = Intl.DateTimeFormat().resolvedOptions().locale;
   const useMirror = shouldUseChinesePypiMirror(systemLocale, -new Date().getTimezoneOffset());
-  if (useMirror) {
-    installArgs.push("--default-index", CHINESE_PYPI_MIRROR);
-  }
-  output.appendLine(`[Papper] ${upgrade ? "Installing or updating" : "Installing"} with \`uv ${installArgs.join(" ")}\`.`);
-  try {
-    await runProcess(uvExecutable, installArgs, { output, progress });
-  } catch (error) {
-    if (!useMirror) {
-      throw error;
+  const indexes = useMirror ? [CHINESE_PYPI_MIRROR, undefined] : [undefined];
+  let mirrorFailure: string | undefined;
+  for (const index of indexes) {
+    const args = index ? [...installArgs, "--default-index", index] : installArgs;
+    output.appendLine(`[Papper] ${upgrade ? "Installing or updating" : "Installing"} with \`uv ${args.join(" ")}\`.`);
+    try {
+      await runProcess(uvExecutable, args, { output, progress });
+      break;
+    } catch (error) {
+      const reason = summarizeInstallAttemptError(error);
+      if (index) {
+        // Keep the mirror failure even if the fallback also fails.
+        mirrorFailure = reason;
+        output.appendLine(`[Papper] Mirror installation failed; retrying without a custom index. ${String(error)}`);
+        continue;
+      }
+      output.appendLine(`[Papper] Installation without a custom index failed: ${String(error)}`);
+      const mirrorHost = new URL(CHINESE_PYPI_MIRROR).hostname;
+      const message = mirrorFailure === undefined
+        ? t("CERNET mirror ({0}) skipped (requires a Simplified Chinese system locale and UTC+8). Install via uv's usual index failed: {1}", mirrorHost, reason)
+        : t("Install via CERNET mirror ({0}) failed: {1}. Install via uv's usual index also failed: {2}", mirrorHost, mirrorFailure, reason);
+      throw new Error(message, { cause: error });
     }
-    // A mirror outage must not prevent installation from the user's normal index.
-    output.appendLine("[Papper] Mirror installation failed; retrying without a custom index.");
-    await runProcess(uvExecutable, fallbackArgs, { output, progress });
   }
 
   toolBinDirectory = await runProcess(uvExecutable, ["tool", "dir", "--bin"], { captureStdout: true });
@@ -290,6 +299,14 @@ async function installPapperTool(output: vscode.OutputChannel, upgrade = false, 
 
   cachedPapperExecutable = installedExecutable;
   return installedExecutable;
+}
+
+/** Keeps uv's deepest reported cause short enough to show alongside another attempt. */
+function summarizeInstallAttemptError(error: unknown): string {
+  const message = stripVTControlCharacters(error instanceof Error ? error.message : String(error)).trim();
+  const lastLine = message.split(/\r\n|[\r\n]/).at(-1)?.trim() ?? "";
+  const reason = lastLine.replace(/^(?:Caused by:\s*|.*? exited with code \d+: (?:error:\s*)?)/i, "");
+  return reason.length > 120 ? `${reason.slice(0, 119)}…` : reason;
 }
 
 /**
