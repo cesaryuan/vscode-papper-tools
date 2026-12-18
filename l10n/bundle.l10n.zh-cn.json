@@ -801,5 +801,10 @@
   "Whitespace crop is ready. Choose Done to apply.": "去空白预览已就绪，可继续微调或点击完成应用",
   "No outer whitespace detected; crop unchanged.": "未检测到可裁去的外围空白，保留当前裁剪",
   "Could not detect whitespace: {0}": "无法检测空白：{0}",
-  "The source image is unavailable. Refresh images and try again.": "原图不可用，请刷新图片后重试"
+  "The source image is unavailable. Refresh images and try again.": "原图不可用，请刷新图片后重试",
+  "Checking uv and Papper installation…": "正在检查 uv 和 Papper 安装状态…",
+  "Resolving Papper packages…": "正在解析 Papper 依赖包…",
+  "CERNET mirror failed; retrying with uv's usual index…": "教育网镜像失败，正在回退到 uv 默认源重试…",
+  "Verifying installed Papper executable…": "正在验证已安装的 Papper 可执行文件…",
+  "Refreshing Papper configuration…": "正在刷新 Papper 配置…"
 }

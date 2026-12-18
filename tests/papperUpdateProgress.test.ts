@@ -9,17 +9,30 @@ import type { PapperUpdateChecker } from "../src/papperUpdateChecker";
 import { SourceModuleFixture } from "./helpers/sourceModule";
 
 type Child = EventEmitter & { stdout: PassThrough; stderr: PassThrough };
+type ProgressUpdate = { message?: string; increment?: number };
+
+function totalIncrement(updates: ProgressUpdate[]): number {
+  return updates.reduce((sum, entry) => sum + (entry.increment ?? 0), 0);
+}
 
 function processFixture(run: (child: Child, args: string[]) => void, replacements: Record<string, unknown> = {}) {
   const messages: string[] = [];
+  const updates: ProgressUpdate[] = [];
   const logs: string[] = [];
   const calls: string[][] = [];
-  const progress = { report: ({ message }: { message?: string }) => { messages.push(message!); } };
+  const progress = {
+    report: (update: ProgressUpdate) => {
+      updates.push(update);
+      if (update.message !== undefined) {
+        messages.push(update.message);
+      }
+    },
+  };
   const output = {
     append: (text: string) => { logs.push(text); },
     appendLine: (text: string) => { logs.push(`${text}\n`); },
   } as vscode.OutputChannel;
-  const utils = new SourceModuleFixture({
+  const fixture = new SourceModuleFixture({
     vscode: {},
     child_process: {
       spawn: (_command: string, args: string[]) => {
@@ -30,8 +43,10 @@ function processFixture(run: (child: Child, args: string[]) => void, replacement
       },
     },
     ...replacements,
-  }).load<typeof BuildUtils>("src/papperBuildUtils.ts");
-  return { utils, messages, logs, calls, progress, output };
+  });
+  const utils = fixture.load<typeof BuildUtils>("src/papperBuildUtils.ts");
+  const installProgress = fixture.load<typeof import("../src/papperInstallProgress")>("src/papperInstallProgress.ts");
+  return { utils, installProgress, messages, updates, logs, calls, progress, output };
 }
 
 test("streams stdout and stderr into progress while retaining captured output and complete logs", async () => {
@@ -101,8 +116,12 @@ test("preserves process execution without a progress reporter", async () => {
   assert.deepEqual(fixture.messages, []);
 });
 
-/** Simulates uv-managed maintenance with optional failures from both index attempts. */
-function maintenanceFixture(useMirror = false, usualIndexFailure?: string) {
+/** Simulates uv-managed maintenance with optional failures or custom stderr streams. */
+function maintenanceFixture(
+  useMirror = false,
+  usualIndexFailure?: string,
+  emitInstallOutput?: (child: Child, args: string[]) => void,
+) {
   const bin = path.join(path.parse(process.cwd()).root, "papper-progress-fixture-bin");
   return processFixture((child, args) => {
     if (args.includes("dir")) {
@@ -114,7 +133,11 @@ function maintenanceFixture(useMirror = false, usualIndexFailure?: string) {
         child.emit("close", 1);
         return;
       }
-      child.stderr.write("Updated papper\n");
+      if (emitInstallOutput) {
+        emitInstallOutput(child, args);
+      } else {
+        child.stderr.write("Updated papper\n");
+      }
     }
     child.emit("close", 0);
   }, {
@@ -134,21 +157,80 @@ function maintenanceFixture(useMirror = false, usualIndexFailure?: string) {
   });
 }
 
-test("manual installation/update forwards command output to notification progress", async () => {
-  const fixture = maintenanceFixture();
+test("manual installation/update reports determinate progress increments through uv milestones to 100%", async () => {
+  const fixture = maintenanceFixture(false, undefined, (child) => {
+    child.stderr.write("Resolved 2 packages in 250ms\n");
+    child.stderr.write("Downloading small (5.0MiB)\nDownloading papper (15.0MiB)\n");
+    child.stderr.write("Downloaded small\n");
+    child.stderr.write("Downloaded papper\n");
+    child.stderr.write("Prepared 2 packages in 4.1s\n");
+    child.stderr.write("Uninstalled 1 package in 25ms\n");
+    child.stderr.write("Installed 2 packages in 80ms\n");
+    child.stderr.write("Installed 1 executable: papper.exe\n");
+  });
   const executable = await fixture.utils.installOrUpdatePapper(fixture.output, fixture.progress);
   assert.match(executable, /papper(?:\.exe)?$/i);
-  assert.deepEqual(fixture.messages, ["Updated papper"]);
   assert.ok(fixture.calls.some((args) => args.join(" ") === "tool install papper --upgrade"));
-  assert.ok(fixture.logs.join("").includes("Updated papper"));
+  assert.ok(fixture.logs.join("").includes("Installed 1 executable: papper.exe"));
+  assert.equal(totalIncrement(fixture.updates), 100);
+  assert.ok(fixture.updates.every((entry) => entry.increment === undefined || entry.increment > 0));
+  const cumulativeByMessage = new Map<string, number>();
+  let running = 0;
+  for (const entry of fixture.updates) {
+    running += entry.increment ?? 0;
+    if (entry.message) cumulativeByMessage.set(entry.message, running);
+  }
+  assert.equal(cumulativeByMessage.get("Resolved 2 packages in 250ms"), 25);
+  assert.equal(cumulativeByMessage.get("Downloading papper (15.0MiB)"), 30);
+  assert.equal(cumulativeByMessage.get("Downloaded small"), 40);
+  assert.equal(cumulativeByMessage.get("Downloaded papper"), 70);
+  assert.equal(cumulativeByMessage.get("Prepared 2 packages in 4.1s"), 75);
+  assert.equal(cumulativeByMessage.get("Uninstalled 1 package in 25ms"), 80);
+  assert.equal(cumulativeByMessage.get("Installed 2 packages in 80ms"), 86);
+  assert.equal(cumulativeByMessage.get("Installed 1 executable: papper.exe"), 92);
 });
 
-test("mirror fallback continues reporting progress from the retried installation", async () => {
+test("manual installation/update reserves the final slice when caller refreshes configuration", async () => {
+  const fixture = maintenanceFixture();
+  const tracker = new fixture.installProgress.PapperInstallProgressTracker(fixture.progress);
+  await fixture.utils.installOrUpdatePapper(fixture.output, tracker, { completeProgress: false });
+  assert.equal(totalIncrement(fixture.updates), 95);
+  tracker.advanceTo(97, "Refreshing Papper configuration…");
+  tracker.complete();
+  assert.equal(totalIncrement(fixture.updates), 100);
+});
+
+test("mirror fallback keeps progress monotonic and finishes at 100% on the retried installation", async () => {
   const fixture = maintenanceFixture(true);
   await fixture.utils.installOrUpdatePapper(fixture.output, fixture.progress);
-  assert.deepEqual(fixture.messages, ["Mirror unavailable", "Updated papper"]);
+  assert.ok(fixture.messages.includes("Mirror unavailable"));
+  assert.ok(fixture.messages.includes("CERNET mirror failed; retrying with uv's usual index…"));
+  assert.ok(fixture.messages.includes("Updated papper"));
+  assert.equal(totalIncrement(fixture.updates), 100);
+  assert.ok(fixture.updates.every((entry) => entry.increment === undefined || entry.increment > 0));
   assert.ok(fixture.calls.some((args) => args.includes("--default-index")));
   assert.ok(fixture.calls.some((args) => args.join(" ") === "tool install papper --upgrade"));
+});
+
+test("inline byte ratios, managed Python downloads and error lines update progress accurately", () => {
+  const fixture = maintenanceFixture();
+  const tracker = new fixture.installProgress.PapperInstallProgressTracker(fixture.progress);
+  tracker.advanceTo(5, "Checking uv and Papper installation…");
+  tracker.beginUvAttempt("Resolving Papper packages…", 10);
+  tracker.handleUvOutput(["Downloading cpython-3.12.8-windows-x86_64-none (21.5MiB)"], "Downloading cpython-3.12.8-windows-x86_64-none (21.5MiB)");
+  assert.equal(totalIncrement(fixture.updates), 14);
+  tracker.handleUvOutput(["Downloaded cpython-3.12.8-windows-x86_64-none"], "Downloaded cpython-3.12.8-windows-x86_64-none");
+  assert.equal(totalIncrement(fixture.updates), 20);
+  tracker.handleUvOutput(["Resolved 1 package in 120ms"], "Resolved 1 package in 120ms");
+  assert.equal(totalIncrement(fixture.updates), 25);
+  tracker.handleUvOutput(["Downloading papper 11.0 MiB / 22.0 MiB"], "Downloading papper 11.0 MiB / 22.0 MiB");
+  assert.equal(totalIncrement(fixture.updates), 50);
+  tracker.handleUvOutput(["error: 100% failed"], "error: 100% failed");
+  assert.equal(totalIncrement(fixture.updates), 50);
+  tracker.handleUvOutput(["`papper` v0.12.4 is already installed"], "`papper` v0.12.4 is already installed");
+  assert.equal(totalIncrement(fixture.updates), 92);
+  tracker.complete();
+  assert.equal(totalIncrement(fixture.updates), 100);
 });
 
 test("failed maintenance reports both index failures without losing the full uv output", async () => {
@@ -168,10 +250,12 @@ test("failed maintenance explains when the CERNET mirror was skipped", async () 
     /mirror\.example.*skipped.*UTC\+8.*Network unavailable/);
 });
 
-test("automatic upgrade forwards command output to notification progress and the output channel", async () => {
+test("automatic upgrade reports determinate progress to notification and the output channel", async () => {
   const fixture = maintenanceFixture();
   await fixture.utils.upgradePapper(fixture.output, fixture.progress);
-  assert.deepEqual(fixture.messages, ["Updated papper"]);
+  assert.ok(fixture.messages.includes("Updated papper"));
+  assert.equal(totalIncrement(fixture.updates), 100);
+  assert.ok(fixture.updates.every((entry) => entry.increment === undefined || entry.increment > 0));
   assert.deepEqual(fixture.calls, [["tool", "upgrade", "papper"]]);
   assert.ok(fixture.logs.join("").includes("Updated papper"));
 });

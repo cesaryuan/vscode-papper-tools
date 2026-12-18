@@ -6,6 +6,7 @@ All notable changes to Papper Tools are documented in this file.
 
 ### Changed
 
+- Report determinate stage-based progress (0–100%) during Papper installation and updates instead of an indeterminate looping progress bar.
 - Resize the right edge of a panel row with snapping, and preserve narrower rows from Word imports.
 
 - Use 4 pt panel gaps, 6 pt row gaps, and 2 pt padding for new layouts, and add a toolbar toggle for the dashed layout guides.

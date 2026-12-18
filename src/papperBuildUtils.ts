@@ -5,29 +5,56 @@ import * as path from "path";
 import { stripVTControlCharacters } from "node:util";
 import * as vscode from "vscode";
 import { CHINESE_PYPI_MIRROR, shouldUseChinesePypiMirror } from "./papperToolPolicy";
+import { PapperInstallProgressTracker, type NotificationProgress } from "./papperInstallProgress";
 
 export type PandocManuscriptProject = { rootUri: vscode.Uri };
+export type InstallOrUpdatePapperOptions = {
+  /** Whether to advance the progress bar to 100% before returning (defaults to true). */
+  completeProgress?: boolean;
+};
 export type RunProcessOptions = {
   cwd?: string;
   output?: vscode.OutputChannel;
   captureStdout?: boolean;
   env?: NodeJS.ProcessEnv;
-  progress?: vscode.Progress<{ message?: string }>;
+  progress?: NotificationProgress;
+  onProgressChunk?: (completedLines: string[], latestLine: string | undefined) => void;
 };
 
-/** Displays the latest command output line, including carriage-return progress updates. */
-function createProcessProgressReporter(progress: vscode.Progress<{ message?: string }> | undefined): (text: string) => void {
+/** Splits streamed stdout/stderr chunks into cleaned lines for plain or stage-tracked progress reporting. */
+function createProcessProgressReporter(
+  progress: NotificationProgress | undefined,
+  onProgressChunk?: (completedLines: string[], latestLine: string | undefined) => void,
+): { push: (text: string) => void; flush: () => void } {
   let partialLine = "";
   let lastMessage = "";
-  return (text) => {
-    if (!progress) return;
-    const lines = `${partialLine}${text}`.split(/\r\n|[\r\n]/);
-    partialLine = lines[lines.length - 1].slice(-8192);
-    const message = lines.map((line) => stripVTControlCharacters(line).trim()).filter(Boolean).pop()?.slice(-500);
-    if (message && message !== lastMessage) {
-      lastMessage = message;
-      progress.report({ message });
-    }
+  return {
+    push: (text) => {
+      if (!progress && !onProgressChunk) return;
+      const lines = `${partialLine}${text}`.split(/\r\n|[\r\n]/);
+      partialLine = lines[lines.length - 1].slice(-8192);
+      const cleaned = lines.map((line) => stripVTControlCharacters(line).trim());
+      const latestLine = cleaned.filter(Boolean).pop()?.slice(-500);
+      if (onProgressChunk) {
+        const completedLines = cleaned.slice(0, -1).filter(Boolean).map((line) => line.slice(-500));
+        if (completedLines.length > 0 || latestLine) {
+          onProgressChunk(completedLines, latestLine);
+        }
+        return;
+      }
+      if (latestLine && latestLine !== lastMessage) {
+        lastMessage = latestLine;
+        progress?.report({ message: latestLine });
+      }
+    },
+    flush: () => {
+      if (!onProgressChunk) return;
+      const remaining = stripVTControlCharacters(partialLine).trim().slice(-500);
+      partialLine = "";
+      if (remaining) {
+        onProgressChunk([remaining], remaining);
+      }
+    },
   };
 }
 
@@ -142,20 +169,29 @@ export async function checkForPapperUpdate(): Promise<PapperUpdateInfo | undefin
 /**
  * Upgrades the installed Papper uv tool after the user has confirmed.
  */
-export async function upgradePapper(output?: vscode.OutputChannel, progress?: vscode.Progress<{ message?: string }>) {
+export async function upgradePapper(output?: vscode.OutputChannel, progress?: NotificationProgress | PapperInstallProgressTracker) {
+  const tracker = progress instanceof PapperInstallProgressTracker ? progress : new PapperInstallProgressTracker(progress);
   if (papperResolutionPromise) {
     // A manual maintenance command already covers this automatic upgrade request.
+    tracker.advanceTo(5, t("Checking uv and Papper installation…"));
     await papperResolutionPromise;
+    tracker.complete();
     return;
   }
+  tracker.advanceTo(5, t("Checking uv and Papper installation…"));
   const uvExecutable = await findExecutableOnPath("uv");
   if (!uvExecutable) {
     throw new Error(t("`uv` is not available to upgrade Papper."));
   }
 
   output?.appendLine("[Papper] Updating with `uv tool upgrade papper`.");
-  await runProcess(uvExecutable, ["tool", "upgrade", "papper"], { output, progress });
+  tracker.beginUvAttempt(t("Resolving Papper packages…"), 10);
+  await runProcess(uvExecutable, ["tool", "upgrade", "papper"], {
+    output,
+    onProgressChunk: (completedLines, latestLine) => tracker.handleUvOutput(completedLines, latestLine),
+  });
   cachedPapperExecutable = undefined;
+  tracker.complete();
 }
 
 /**
@@ -164,12 +200,18 @@ export async function upgradePapper(output?: vscode.OutputChannel, progress?: vs
  * @param output Output channel receiving the uv command and its progress.
  * @returns The executable installed or refreshed by uv.
  */
-export async function installOrUpdatePapper(output: vscode.OutputChannel, progress?: vscode.Progress<{ message?: string }>): Promise<string> {
+export async function installOrUpdatePapper(
+  output: vscode.OutputChannel,
+  progress?: NotificationProgress | PapperInstallProgressTracker,
+  options?: InstallOrUpdatePapperOptions,
+): Promise<string> {
+  const tracker = progress instanceof PapperInstallProgressTracker ? progress : new PapperInstallProgressTracker(progress);
   if (papperResolutionPromise) {
     // Let a build's first-time installation finish before requesting an upgrade.
+    tracker.advanceTo(5, t("Checking uv and Papper installation…"));
     await papperResolutionPromise;
   }
-  papperResolutionPromise = installPapperTool(output, true, progress).finally(() => {
+  papperResolutionPromise = installPapperTool(output, true, tracker, options?.completeProgress ?? true).finally(() => {
     papperResolutionPromise = undefined;
   });
   return papperResolutionPromise;
@@ -239,7 +281,13 @@ export async function resolvePapperExecutable(output: vscode.OutputChannel) {
  * @param output Build log channel.
  * @param upgrade Whether to refresh an already installed uv tool.
  */
-async function installPapperTool(output: vscode.OutputChannel, upgrade = false, progress?: vscode.Progress<{ message?: string }>) {
+async function installPapperTool(
+  output: vscode.OutputChannel,
+  upgrade = false,
+  tracker?: PapperInstallProgressTracker,
+  completeProgress = true,
+) {
+  tracker?.advanceTo(5, t("Checking uv and Papper installation…"));
   const uvExecutable = await findExecutableOnPath("uv");
   if (!uvExecutable) {
     throw new Error(t("`uv` is not available to install or update Papper. Install uv and reload VS Code before retrying."));
@@ -256,6 +304,9 @@ async function installPapperTool(output: vscode.OutputChannel, upgrade = false, 
   }
   if (installedExecutable && !upgrade) {
     cachedPapperExecutable = installedExecutable;
+    if (completeProgress) {
+      tracker?.complete();
+    }
     return installedExecutable;
   }
 
@@ -270,8 +321,19 @@ async function installPapperTool(output: vscode.OutputChannel, upgrade = false, 
   for (const index of indexes) {
     const args = index ? [...installArgs, "--default-index", index] : installArgs;
     output.appendLine(`[Papper] ${upgrade ? "Installing or updating" : "Installing"} with \`uv ${args.join(" ")}\`.`);
+    tracker?.beginUvAttempt(
+      mirrorFailure === undefined
+        ? t("Resolving Papper packages…")
+        : t("CERNET mirror failed; retrying with uv's usual index…"),
+      10,
+    );
     try {
-      await runProcess(uvExecutable, args, { output, progress });
+      await runProcess(uvExecutable, args, {
+        output,
+        onProgressChunk: tracker
+          ? (completedLines, latestLine) => tracker.handleUvOutput(completedLines, latestLine)
+          : undefined,
+      });
       break;
     } catch (error) {
       const reason = summarizeInstallAttemptError(error);
@@ -290,6 +352,7 @@ async function installPapperTool(output: vscode.OutputChannel, upgrade = false, 
     }
   }
 
+  tracker?.advanceTo(95, t("Verifying installed Papper executable…"));
   toolBinDirectory = await runProcess(uvExecutable, ["tool", "dir", "--bin"], { captureStdout: true });
   installedExecutable = toolBinDirectory ? await findExecutableInDirectory("papper", toolBinDirectory) : undefined;
   installedExecutable ||= await findExecutableOnPath("papper");
@@ -298,6 +361,9 @@ async function installPapperTool(output: vscode.OutputChannel, upgrade = false, 
   }
 
   cachedPapperExecutable = installedExecutable;
+  if (completeProgress) {
+    tracker?.complete();
+  }
   return installedExecutable;
 }
 
@@ -447,8 +513,8 @@ export function runProcess(command: string, args: string[], options: RunProcessO
 
     let stdout = "";
     let stderr = "";
-    const reportStdout = createProcessProgressReporter(options.progress);
-    const reportStderr = createProcessProgressReporter(options.progress);
+    const reportStdout = createProcessProgressReporter(options.progress, options.onProgressChunk);
+    const reportStderr = createProcessProgressReporter(options.progress, options.onProgressChunk);
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (text: string) => {
@@ -456,17 +522,19 @@ export function runProcess(command: string, args: string[], options: RunProcessO
         stdout += text;
       }
       options.output?.append(text);
-      reportStdout(text);
+      reportStdout.push(text);
     });
     child.stderr.on("data", (text: string) => {
       stderr = `${stderr}${text}`.slice(-8192);
       options.output?.append(text);
-      reportStderr(text);
+      reportStderr.push(text);
     });
 
     child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) {
+        reportStdout.flush();
+        reportStderr.flush();
         resolve(stdout.trim());
       } else {
         reject(new Error(`${command} exited with code ${code}${stderr.trim() ? `: ${stderr.trim()}` : ""}`));

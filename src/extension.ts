@@ -22,6 +22,7 @@ import { CustomImagePreviewContext } from "./customImagePreviewContext";
 import { PandocInlayHints, InlayMetadataController, CslStyleController, SET_INLAY_METADATA_COMMAND, SET_CSL_STYLE_COMMAND } from "./inlayHints";
 import { PapperUpdateChecker } from "./papperUpdateChecker";
 import { installOrUpdatePapper } from "./papperBuildUtils";
+import { PapperInstallProgressTracker } from "./papperInstallProgress";
 import { STYLE_CONFIGURATION_SELECTOR, StyleConfigurationCompletionProvider, StyleConfigurationHoverProvider, StyleConfigurationCodeLensProvider, isStyleConfigurationDocument, mergeStyleExampleIntoEditor } from "./styleConfiguration";
 import { ManuscriptStyleController, SET_MANUSCRIPT_STYLE_COMMAND } from "./manuscriptStyle";
 import { MarkdownYamlHeaderCompletionProvider, MarkdownYamlHeaderHoverProvider } from "./markdownYamlHeader";
@@ -182,8 +183,11 @@ export function activate(context: vscode.ExtensionContext) {
       await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: t("Installing or updating Papper") },
         async (progress) => {
-          await installOrUpdatePapper(output, progress);
+          const tracker = new PapperInstallProgressTracker(progress);
+          await installOrUpdatePapper(output, tracker, { completeProgress: false });
+          tracker.advanceTo(97, t("Refreshing Papper configuration…"));
           await configurationSync.ensure(true);
+          tracker.complete();
         },
       );
       await markdownPreview.refreshContext();

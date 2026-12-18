@@ -801,5 +801,10 @@
   "Whitespace crop is ready. Choose Done to apply.": "Whitespace crop is ready. Choose Done to apply.",
   "No outer whitespace detected; crop unchanged.": "No outer whitespace detected; crop unchanged.",
   "Could not detect whitespace: {0}": "Could not detect whitespace: {0}",
-  "The source image is unavailable. Refresh images and try again.": "The source image is unavailable. Refresh images and try again."
+  "The source image is unavailable. Refresh images and try again.": "The source image is unavailable. Refresh images and try again.",
+  "Checking uv and Papper installation…": "Checking uv and Papper installation…",
+  "Resolving Papper packages…": "Resolving Papper packages…",
+  "CERNET mirror failed; retrying with uv's usual index…": "CERNET mirror failed; retrying with uv's usual index…",
+  "Verifying installed Papper executable…": "Verifying installed Papper executable…",
+  "Refreshing Papper configuration…": "Refreshing Papper configuration…"
 }
