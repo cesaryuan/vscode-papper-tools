@@ -23,7 +23,7 @@ function properties(value: unknown): void {
   if (!record(value)) throw new Error("Invalid Papper attribute properties");
   const names = new Set(Object.keys(value));
   for (const [key, field] of Object.entries(value)) {
-    if (!/^[\w-]+$/.test(key) || !record(field) || typeof field.description !== "string"
+    if (!/^[\w-]+(?:\.[\w-]+)*$/.test(key) || !record(field) || typeof field.description !== "string"
       || !["string", "boolean", "integer", "length"].includes(field.valueType as string)
       || !strings(field.values) || !strings(field.suggestions) || !strings(field.aliases) || !strings(field.targets)
       || field.docxMetadata !== undefined && typeof field.docxMetadata !== "boolean") {

@@ -34,7 +34,7 @@ export function readAttributeBlock(text: string, start: number, limit = text.len
       index++;
     } else {
       const keyStart = index;
-      while (index < limit && /[\p{L}\p{N}_:-]/u.test(text[index])) index++;
+      while (index < limit && /[\p{L}\p{N}_.:-]/u.test(text[index])) index++;
       const key = text.slice(keyStart, index);
       while (index < limit && /[ \t]/.test(text[index])) index++;
       if (!key || text[index] !== "=") return { next: Math.max(index, start + 1) };
@@ -193,6 +193,7 @@ export class MarkdownSyntax {
   readonly math: MathSyntax[] = [];
   readonly rawTags: OffsetRange[] = [];
   readonly destinations: OffsetRange[] = [];
+  readonly imageDestinations: number[] = [];
   readonly divLines: SourceLine[] = [];
   readonly headingLines: SourceLine[] = [];
   private readonly escaped: Uint8Array;
@@ -389,6 +390,7 @@ export class MarkdownSyntax {
         const end = this.destinationEnd(index, this.limits[lineIndex]);
         const destination = { start: index, end };
         this.destinations.push(destination);
+        if (previousBracket?.image && previousBracket.end === index) this.imageDestinations.push(end);
         this.literalRanges.push(destination);
         index = end;
         continue;

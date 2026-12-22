@@ -1,4 +1,5 @@
 import { DOMParser } from "@xmldom/xmldom";
+import { getElementAttributeCatalog } from "../configurationContract";
 import { MarkdownSyntax, parseAttributeList, readAttributeBlock } from "../markdownSyntax";
 import { parsePandocDocument } from "../parser";
 import { arrangePanels, createFigure, createPanel, type FigureDocument, type RichRun } from "./model";
@@ -73,6 +74,9 @@ export function importMarkdownGroup(text: string, offset: number, width?: number
   const inner = text.slice(selected.innerStart, selected.innerEnd);
   const figure = createFigure(width), children: Record<string, string> = {};
   const lines = new MarkdownSyntax(inner).lines;
+  // Normalize the same image spellings as Papper before checking duplicates and reading crops.
+  const aliases = new Map(Object.entries(getElementAttributeCatalog().image?.properties ?? {})
+    .flatMap(([key, field]) => (field.aliases ?? []).map((alias) => [alias, key] as const)));
   let imageRowCount = 0, caption = "", captionStarted = false;
   for (const line of lines) {
     if (!line.text.trim()) {
@@ -89,7 +93,7 @@ export function importMarkdownGroup(text: string, offset: number, width?: number
       const panel = createPanel(figure, image.target, image.target.split(/[\\/]/).at(-1) || image.target);
       panel.caption = parseCaption(image.caption);
       const attributes = image.attributes;
-      const values = new Map(attributes?.values.map((item) => [item.key, item.value]) ?? []);
+      const values = new Map(attributes?.values.map((item) => [aliases.get(item.key) ?? item.key, item.value]) ?? []);
       const known = new Set(["width", "height", "label", "caption-en", "original-width", "original-height", "crop-left", "crop-right", "crop-top", "crop-bottom"]);
       if (attributes?.classes.length || attributes && values.size !== attributes.values.length
         || [...values.keys()].some((key) => !known.has(key))) throw new Error("An image uses attributes that cannot be preserved by this editor");

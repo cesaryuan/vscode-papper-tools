@@ -111,7 +111,7 @@ export function applyConfigurationContract(value: unknown): void {
   replaceFields(DOCX_STYLE_FIELDS, text);
   replaceFields(MANUSCRIPT_FIELDS, manuscript);
   replaceFields(CHARACTER_STYLE_FIELDS, Object.fromEntries(
-    ["fontFamily", "fontSize", "fontColor", "bold"].filter((key) => text[key]).map((key) => [key, text[key]])));
+    ["type", "basedOn", "fontFamily", "fontSize", "fontColor", "bold"].filter((key) => text[key]).map((key) => [key, text[key]])));
   currentContract = contract;
   elementAttributes = attributes;
   revision += 1;

@@ -1,17 +1,274 @@
 {
   "contractVersion": 1,
-  "papperVersion": "0.11.0",
+  "papperVersion": "0.12.6",
   "capabilities": [
     "config.describe",
     "elementAttributes"
   ],
   "elementAttributes": {
-    "emptySpan": {
-      "description": "DOCX 原生插入指令；使用空 Span []{t=\"类型\"}，类型与属性名区分大小写，其他输出格式移除此指令",
+    "div": {
+      "description": "fenced Div 可设置局部段落格式，或用 ::: {t=\"toc\"} 等指令在 DOCX 中插入原生内容，其他格式显示块内的 Markdown",
       "targets": [
-        "docx"
+        "docx",
+        "html"
       ],
-      "properties": {},
+      "properties": {
+        "alignment": {
+          "description": "段落对齐",
+          "valueType": "string",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+            "distribute"
+          ],
+          "aliases": [
+            "align"
+          ]
+        },
+        "bold": {
+          "description": "段落文字默认加粗状态；保留显式段内加粗和字符样式",
+          "valueType": "boolean",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "borders": {
+          "description": "段落四边框，使用 CSS 风格的线宽、线型、颜色字符串；none 清除所有段落边框",
+          "valueType": "string",
+          "suggestions": [
+            "0.75pt solid #666666",
+            "1pt wave #005588",
+            "none"
+          ],
+          "aliases": [
+            "border"
+          ]
+        },
+        "borders.all": {
+          "description": "设置四条外边，具体边可单独覆盖",
+          "valueType": "string",
+          "suggestions": [
+            "0.5pt solid #808080",
+            "none"
+          ],
+          "aliases": [
+            "border-all"
+          ]
+        },
+        "borders.between": {
+          "description": "边框设置相同的相邻段落之间的横线；Word 不支持为此线设置距文字距离",
+          "valueType": "string",
+          "suggestions": [
+            "0.5pt dotted #808080",
+            "none"
+          ],
+          "aliases": [
+            "border-mid"
+          ]
+        },
+        "borders.bottom": {
+          "description": "段落下边框，支持 Word 全部段落线型",
+          "valueType": "string",
+          "suggestions": [
+            "0.75pt solid #666666",
+            "none"
+          ],
+          "aliases": [
+            "border-bottom"
+          ]
+        },
+        "borders.left": {
+          "description": "段落左边框",
+          "valueType": "string",
+          "suggestions": [
+            "2pt solid #808080",
+            "none"
+          ],
+          "aliases": [
+            "border-left"
+          ]
+        },
+        "borders.right": {
+          "description": "段落右边框",
+          "valueType": "string",
+          "suggestions": [
+            "0.5pt dashed #808080",
+            "none"
+          ],
+          "aliases": [
+            "border-right"
+          ]
+        },
+        "borders.space": {
+          "description": "四条外边距文字的距离，0–31 的整数磅值",
+          "valueType": "length",
+          "suggestions": [
+            "0pt",
+            "4pt"
+          ],
+          "aliases": [
+            "border-gap"
+          ]
+        },
+        "borders.top": {
+          "description": "段落上边框，支持 Word 全部段落线型",
+          "valueType": "string",
+          "suggestions": [
+            "0.75pt solid #666666",
+            "none"
+          ],
+          "aliases": [
+            "border-top"
+          ]
+        },
+        "custom-style": {
+          "description": "选择参考文档或 docxStyle 声明的段落样式，局部格式覆盖对应字段",
+          "valueType": "string"
+        },
+        "firstLineIndentChars": {
+          "description": "非负的首行缩进字符数；与长度首行缩进、悬挂缩进互斥",
+          "valueType": "string",
+          "suggestions": [
+            "0",
+            "2"
+          ],
+          "aliases": [
+            "indent-ch"
+          ]
+        },
+        "fontColor": {
+          "description": "文字颜色，支持十六进制或 rgb 写法",
+          "valueType": "string",
+          "suggestions": [
+            "#005588",
+            "rgb(0, 0, 0)"
+          ],
+          "aliases": [
+            "color"
+          ]
+        },
+        "fontFamily": {
+          "description": "同时设置西文和中文字体；同一块中不可与字体槽位属性混用",
+          "valueType": "string",
+          "suggestions": [
+            "Times New Roman"
+          ],
+          "aliases": [
+            "font"
+          ]
+        },
+        "fontFamily.chinese": {
+          "description": "中文字体",
+          "valueType": "string",
+          "suggestions": [
+            "SimSun",
+            "宋体"
+          ],
+          "aliases": [
+            "font-zh"
+          ]
+        },
+        "fontFamily.western": {
+          "description": "西文字体",
+          "valueType": "string",
+          "suggestions": [
+            "Times New Roman"
+          ],
+          "aliases": [
+            "font-west"
+          ]
+        },
+        "fontSize": {
+          "description": "正数字号，支持 pt 或 Word 中文字号",
+          "valueType": "string",
+          "suggestions": [
+            "10pt",
+            "10.5pt",
+            "小五"
+          ],
+          "aliases": [
+            "size"
+          ]
+        },
+        "indentation.firstLine": {
+          "description": "长度首行缩进；与字符首行缩进、悬挂缩进互斥",
+          "valueType": "length",
+          "suggestions": [
+            "12pt"
+          ],
+          "aliases": [
+            "indent"
+          ]
+        },
+        "indentation.hanging": {
+          "description": "悬挂缩进；与其他首行缩进模式互斥",
+          "valueType": "length",
+          "suggestions": [
+            "6pt"
+          ],
+          "aliases": [
+            "hanging"
+          ]
+        },
+        "indentation.left": {
+          "description": "左缩进，支持 cm、mm、in、pt",
+          "valueType": "length",
+          "suggestions": [
+            "0.5cm"
+          ],
+          "aliases": [
+            "indent-left"
+          ]
+        },
+        "indentation.right": {
+          "description": "右缩进，支持 cm、mm、in、pt",
+          "valueType": "length",
+          "suggestions": [
+            "0.5cm"
+          ],
+          "aliases": [
+            "indent-right"
+          ]
+        },
+        "lineSpacing": {
+          "description": "正数行距倍数、命名行距或固定 pt 行距",
+          "valueType": "string",
+          "suggestions": [
+            "1.5",
+            "single",
+            "double",
+            "18pt"
+          ],
+          "aliases": [
+            "line"
+          ]
+        },
+        "paragraphSpacing.after": {
+          "description": "每个段落的段后间距，使用 pt",
+          "valueType": "length",
+          "suggestions": [
+            "0pt",
+            "6pt"
+          ],
+          "aliases": [
+            "after"
+          ]
+        },
+        "paragraphSpacing.before": {
+          "description": "每个段落的段前间距，使用 pt",
+          "valueType": "length",
+          "suggestions": [
+            "0pt",
+            "6pt"
+          ],
+          "aliases": [
+            "before"
+          ]
+        }
+      },
       "discriminator": "t",
       "variants": {
         "date": {
@@ -31,9 +288,39 @@
             }
           }
         },
+        "field": {
+          "description": "插入自定义 Word 域；正文、页眉和页脚均可使用，保留外层 Markdown 字体格式",
+          "properties": {
+            "instruction": {
+              "description": "必填的单行 Word 域指令，不包含外层花括号；保留域开关、引号和反斜杠，由 Word 计算",
+              "valueType": "string",
+              "suggestions": [
+                "PAGE",
+                "NUMPAGES",
+                "SEQ Example \\* ARABIC"
+              ]
+            },
+            "result": {
+              "description": "Word 更新域之前显示的纯文本，默认空字符串；不是域的计算结果，更新后会被替换",
+              "valueType": "string",
+              "suggestions": [
+                "",
+                "1"
+              ]
+            }
+          }
+        },
         "listofFigures": {
           "description": "插入可在 Word 中更新的图目录；须单独占据一个段落",
           "properties": {
+            "caption-en": {
+              "description": "true 仅收录通过 caption-en 设置的英文题注；默认 false，仅收录主题注，不判断文字语言",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
             "includeSubfigures": {
               "description": "是否同时收录子图题注，默认 false",
               "valueType": "boolean",
@@ -56,6 +343,14 @@
         "listofTables": {
           "description": "插入可在 Word 中更新的表目录；须单独占据一个段落",
           "properties": {
+            "caption-en": {
+              "description": "true 仅收录通过 caption-en 设置的英文题注；默认 false，仅收录主题注，不判断文字语言",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
             "title": {
               "description": "表目录标题，默认 List of Tables；空字符串隐藏标题",
               "valueType": "string",
@@ -105,6 +400,14 @@
         "sectionBreak": {
           "description": "插入分节符并配置后续节；须单独位于正文顶层段落，不能放在表格、列表、引用或脚注中",
           "properties": {
+            "differentFirstPage": {
+              "description": "本节是否首页不同；提供 First 内容时自动 true，false 与 First 内容冲突；省略时沿用前节设置",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
             "footer": {
               "description": "后续节的独立页脚 Markdown；空字符串清空页脚，可包含 []{t=\"pageNum\"} 或日期域",
               "valueType": "string",
@@ -114,7 +417,7 @@
               ]
             },
             "footerAlignment": {
-              "description": "独立页脚的水平对齐，默认 center；必须同时提供 footer",
+              "description": "本节新提供的各类页脚水平对齐，默认 center；必须提供任一页脚内容",
               "valueType": "string",
               "values": [
                 "left",
@@ -122,12 +425,65 @@
                 "right"
               ]
             },
+            "footerDefault": {
+              "description": "普通页/奇数页页脚 Markdown；覆盖 footer，空字符串清空，省略时使用 footer 或继承对应变体",
+              "valueType": "string",
+              "suggestions": [
+                "Odd page footer"
+              ]
+            },
+            "footerDistance": {
+              "description": "本节页脚距纸张底边的非负长度，支持 pt、cm、mm、in，无单位为 pt；省略时沿用前节",
+              "valueType": "length",
+              "suggestions": [
+                "2.3cm",
+                "0pt"
+              ]
+            },
+            "footerEven": {
+              "description": "偶数页页脚 Markdown；覆盖 footer，并自动启用文档奇偶页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "Even page footer"
+              ]
+            },
+            "footerFirst": {
+              "description": "本节首页页脚 Markdown；覆盖 footer，并自动启用本节首页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "First page footer"
+              ]
+            },
             "footerLink": {
-              "description": "是否链接前一节页脚；无 footer 时默认 true，有 footer 时默认 false；true 与 footer 冲突",
+              "description": "是否链接前一节页脚；未提供页脚内容时默认 true；true 与任一页脚内容冲突；false 且无内容时复制所有变体",
               "valueType": "boolean",
               "values": [
                 "true",
                 "false"
+              ]
+            },
+            "gridCharSpacing": {
+              "description": "网格字符宽度的增量，可为负长度",
+              "valueType": "length",
+              "suggestions": [
+                "-0.8pt"
+              ]
+            },
+            "gridLinePitch": {
+              "description": "网格行距，须为正长度",
+              "valueType": "length",
+              "suggestions": [
+                "18pt"
+              ]
+            },
+            "gridType": {
+              "description": "本节 Word 文档网格，default 关闭网格",
+              "valueType": "string",
+              "values": [
+                "default",
+                "lines",
+                "linesAndChars",
+                "snapToChars"
               ]
             },
             "header": {
@@ -139,7 +495,7 @@
               ]
             },
             "headerAlignment": {
-              "description": "独立页眉的水平对齐，默认 center；必须同时提供 header",
+              "description": "本节新提供的各类页眉水平对齐，默认 center；必须提供任一页眉内容",
               "valueType": "string",
               "values": [
                 "left",
@@ -147,8 +503,37 @@
                 "right"
               ]
             },
+            "headerDefault": {
+              "description": "普通页/奇数页页眉 Markdown；覆盖 header，空字符串清空，省略时使用 header 或继承对应变体",
+              "valueType": "string",
+              "suggestions": [
+                "Odd page header"
+              ]
+            },
+            "headerDistance": {
+              "description": "本节页眉距纸张顶边的非负长度，支持 pt、cm、mm、in，无单位为 pt；省略时沿用前节",
+              "valueType": "length",
+              "suggestions": [
+                "3cm",
+                "0pt"
+              ]
+            },
+            "headerEven": {
+              "description": "偶数页页眉 Markdown；覆盖 header，并自动启用文档奇偶页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "Even page header"
+              ]
+            },
+            "headerFirst": {
+              "description": "本节首页页眉 Markdown；覆盖 header，并自动启用本节首页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "First page header"
+              ]
+            },
             "headerLink": {
-              "description": "是否链接前一节页眉；无 header 时默认 true，有 header 时默认 false；true 与 header 冲突",
+              "description": "是否链接前一节页眉；未提供页眉内容时默认 true；true 与任一页眉内容冲突；false 且无内容时复制所有变体",
               "valueType": "boolean",
               "values": [
                 "true",
@@ -163,6 +548,48 @@
                 "continuous",
                 "oddPage",
                 "evenPage"
+              ]
+            },
+            "lineNumbers": {
+              "description": "本节行号模式：关闭、连续、每页重编、每节重编；省略时沿用前节",
+              "valueType": "string",
+              "values": [
+                "false",
+                "continuous",
+                "restart-page",
+                "restart-section"
+              ]
+            },
+            "marginBottom": {
+              "description": "本节正文下边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "marginLeft": {
+              "description": "本节正文左边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "marginRight": {
+              "description": "本节正文右边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "marginTop": {
+              "description": "本节正文上边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "pageFormat": {
+              "description": "节页码格式，决定目录、页码引用和未指定格式的页码域如何显示；省略时保留当前格式，decimal 切回阿拉伯数字",
+              "valueType": "string",
+              "values": [
+                "decimal",
+                "upperRoman",
+                "lowerRoman",
+                "upperLetter",
+                "lowerLetter",
+                "decimalEnclosedDash",
+                "ordinal",
+                "cardinalText",
+                "ordinalText",
+                "hex"
               ]
             },
             "pageStart": {
@@ -205,6 +632,496 @@
         }
       }
     },
+    "emptySpan": {
+      "description": "DOCX 原生插入指令；使用空 Span []{t=\"类型\"}，类型与属性名区分大小写，其他输出格式移除此指令",
+      "targets": [
+        "docx"
+      ],
+      "properties": {},
+      "discriminator": "t",
+      "variants": {
+        "date": {
+          "description": "插入 Word DATE 日期域；可用于正文、页眉或页脚",
+          "aliases": [
+            "currentDate"
+          ],
+          "properties": {
+            "format": {
+              "description": "日期格式，默认 yyyy-MM-dd；支持 yyyy、yy、MMMM、MMM、MM、M、dddd、ddd、dd、d 和标点、空格、非拉丁文本；不支持其他 ASCII 字母、引号、反斜杠或换行",
+              "valueType": "string",
+              "suggestions": [
+                "yyyy-MM-dd",
+                "yyyy年M月d日",
+                "MMMM d, yyyy"
+              ]
+            }
+          }
+        },
+        "field": {
+          "description": "插入自定义 Word 域；正文、页眉和页脚均可使用，保留外层 Markdown 字体格式",
+          "properties": {
+            "instruction": {
+              "description": "必填的单行 Word 域指令，不包含外层花括号；保留域开关、引号和反斜杠，由 Word 计算",
+              "valueType": "string",
+              "suggestions": [
+                "PAGE",
+                "NUMPAGES",
+                "SEQ Example \\* ARABIC"
+              ]
+            },
+            "result": {
+              "description": "Word 更新域之前显示的纯文本，默认空字符串；不是域的计算结果，更新后会被替换",
+              "valueType": "string",
+              "suggestions": [
+                "",
+                "1"
+              ]
+            }
+          }
+        },
+        "listofFigures": {
+          "description": "插入可在 Word 中更新的图目录；须单独占据一个段落",
+          "properties": {
+            "caption-en": {
+              "description": "true 仅收录通过 caption-en 设置的英文题注；默认 false，仅收录主题注，不判断文字语言",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "includeSubfigures": {
+              "description": "是否同时收录子图题注，默认 false",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "title": {
+              "description": "图目录标题，默认 List of Figures；空字符串隐藏标题",
+              "valueType": "string",
+              "suggestions": [
+                "List of Figures",
+                "图目录",
+                ""
+              ]
+            }
+          }
+        },
+        "listofTables": {
+          "description": "插入可在 Word 中更新的表目录；须单独占据一个段落",
+          "properties": {
+            "caption-en": {
+              "description": "true 仅收录通过 caption-en 设置的英文题注；默认 false，仅收录主题注，不判断文字语言",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "title": {
+              "description": "表目录标题，默认 List of Tables；空字符串隐藏标题",
+              "valueType": "string",
+              "suggestions": [
+                "List of Tables",
+                "表目录",
+                ""
+              ]
+            }
+          }
+        },
+        "pageBreak": {
+          "description": "插入分页符，可嵌入段落；没有额外属性",
+          "properties": {}
+        },
+        "pageNum": {
+          "description": "插入 Word PAGE 页码域；可用于正文、页眉或页脚，支持外层 Markdown 字体格式",
+          "properties": {
+            "format": {
+              "description": "页码格式，默认跟随当前节；decimal 为阿拉伯数字，upper/lowerRoman 为罗马数字，upper/lowerLetter 为字母；也接受对应的 Word 域格式名称",
+              "valueType": "string",
+              "values": [
+                "decimal",
+                "upperRoman",
+                "lowerRoman",
+                "upperLetter",
+                "lowerLetter",
+                "decimalEnclosedDash",
+                "ordinal",
+                "cardinalText",
+                "ordinalText",
+                "hex",
+                "Arabic",
+                "ROMAN",
+                "roman",
+                "ALPHABETIC",
+                "alphabetic",
+                "ArabicDash",
+                "Ordinal",
+                "CardText",
+                "OrdText",
+                "Hex"
+              ]
+            }
+          }
+        },
+        "sectionBreak": {
+          "description": "插入分节符并配置后续节；须单独位于正文顶层段落，不能放在表格、列表、引用或脚注中",
+          "properties": {
+            "differentFirstPage": {
+              "description": "本节是否首页不同；提供 First 内容时自动 true，false 与 First 内容冲突；省略时沿用前节设置",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "footer": {
+              "description": "后续节的独立页脚 Markdown；空字符串清空页脚，可包含 []{t=\"pageNum\"} 或日期域",
+              "valueType": "string",
+              "suggestions": [
+                "",
+                "[]{t=\"pageNum\"}"
+              ]
+            },
+            "footerAlignment": {
+              "description": "本节新提供的各类页脚水平对齐，默认 center；必须提供任一页脚内容",
+              "valueType": "string",
+              "values": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "footerDefault": {
+              "description": "普通页/奇数页页脚 Markdown；覆盖 footer，空字符串清空，省略时使用 footer 或继承对应变体",
+              "valueType": "string",
+              "suggestions": [
+                "Odd page footer"
+              ]
+            },
+            "footerDistance": {
+              "description": "本节页脚距纸张底边的非负长度，支持 pt、cm、mm、in，无单位为 pt；省略时沿用前节",
+              "valueType": "length",
+              "suggestions": [
+                "2.3cm",
+                "0pt"
+              ]
+            },
+            "footerEven": {
+              "description": "偶数页页脚 Markdown；覆盖 footer，并自动启用文档奇偶页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "Even page footer"
+              ]
+            },
+            "footerFirst": {
+              "description": "本节首页页脚 Markdown；覆盖 footer，并自动启用本节首页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "First page footer"
+              ]
+            },
+            "footerLink": {
+              "description": "是否链接前一节页脚；未提供页脚内容时默认 true；true 与任一页脚内容冲突；false 且无内容时复制所有变体",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "gridCharSpacing": {
+              "description": "网格字符宽度的增量，可为负长度",
+              "valueType": "length",
+              "suggestions": [
+                "-0.8pt"
+              ]
+            },
+            "gridLinePitch": {
+              "description": "网格行距，须为正长度",
+              "valueType": "length",
+              "suggestions": [
+                "18pt"
+              ]
+            },
+            "gridType": {
+              "description": "本节 Word 文档网格，default 关闭网格",
+              "valueType": "string",
+              "values": [
+                "default",
+                "lines",
+                "linesAndChars",
+                "snapToChars"
+              ]
+            },
+            "header": {
+              "description": "后续节的独立页眉 Markdown；空字符串清空页眉，可包含 []{t=\"pageNum\"} 或日期域",
+              "valueType": "string",
+              "suggestions": [
+                "",
+                "Section title"
+              ]
+            },
+            "headerAlignment": {
+              "description": "本节新提供的各类页眉水平对齐，默认 center；必须提供任一页眉内容",
+              "valueType": "string",
+              "values": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "headerDefault": {
+              "description": "普通页/奇数页页眉 Markdown；覆盖 header，空字符串清空，省略时使用 header 或继承对应变体",
+              "valueType": "string",
+              "suggestions": [
+                "Odd page header"
+              ]
+            },
+            "headerDistance": {
+              "description": "本节页眉距纸张顶边的非负长度，支持 pt、cm、mm、in，无单位为 pt；省略时沿用前节",
+              "valueType": "length",
+              "suggestions": [
+                "3cm",
+                "0pt"
+              ]
+            },
+            "headerEven": {
+              "description": "偶数页页眉 Markdown；覆盖 header，并自动启用文档奇偶页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "Even page header"
+              ]
+            },
+            "headerFirst": {
+              "description": "本节首页页眉 Markdown；覆盖 header，并自动启用本节首页不同；空字符串清空",
+              "valueType": "string",
+              "suggestions": [
+                "First page header"
+              ]
+            },
+            "headerLink": {
+              "description": "是否链接前一节页眉；未提供页眉内容时默认 true；true 与任一页眉内容冲突；false 且无内容时复制所有变体",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "kind": {
+              "description": "分节方式，默认 nextPage；continuous 连续，oddPage 奇数页，evenPage 偶数页",
+              "valueType": "string",
+              "values": [
+                "nextPage",
+                "continuous",
+                "oddPage",
+                "evenPage"
+              ]
+            },
+            "lineNumbers": {
+              "description": "本节行号模式：关闭、连续、每页重编、每节重编；省略时沿用前节",
+              "valueType": "string",
+              "values": [
+                "false",
+                "continuous",
+                "restart-page",
+                "restart-section"
+              ]
+            },
+            "marginBottom": {
+              "description": "本节正文下边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "marginLeft": {
+              "description": "本节正文左边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "marginRight": {
+              "description": "本节正文右边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "marginTop": {
+              "description": "本节正文上边距；省略时沿用前节",
+              "valueType": "length"
+            },
+            "pageFormat": {
+              "description": "节页码格式，决定目录、页码引用和未指定格式的页码域如何显示；省略时保留当前格式，decimal 切回阿拉伯数字",
+              "valueType": "string",
+              "values": [
+                "decimal",
+                "upperRoman",
+                "lowerRoman",
+                "upperLetter",
+                "lowerLetter",
+                "decimalEnclosedDash",
+                "ordinal",
+                "cardinalText",
+                "ordinalText",
+                "hex"
+              ]
+            },
+            "pageStart": {
+              "description": "后续节页码起始值，整数 0 到 2147483647；省略时延续页码",
+              "valueType": "integer",
+              "suggestions": [
+                "1"
+              ]
+            }
+          }
+        },
+        "toc": {
+          "description": "插入可在 Word 中更新的目录；须单独占据一个段落",
+          "properties": {
+            "depth": {
+              "description": "收录的标题级数，1 到 9，默认 3",
+              "valueType": "integer",
+              "values": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9"
+              ]
+            },
+            "title": {
+              "description": "目录标题，默认 Contents；空字符串隐藏标题",
+              "valueType": "string",
+              "suggestions": [
+                "Contents",
+                "目录",
+                ""
+              ]
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "description": "Markdown 图片属性",
+      "targets": [
+        "docx",
+        "html",
+        "latex"
+      ],
+      "properties": {
+        "crop-bottom": {
+          "description": "从底部裁剪的百分比",
+          "valueType": "string",
+          "aliases": [
+            "crop-b"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "crop-left": {
+          "description": "从左侧裁剪的百分比",
+          "valueType": "string",
+          "aliases": [
+            "crop-l"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "crop-right": {
+          "description": "从右侧裁剪的百分比",
+          "valueType": "string",
+          "aliases": [
+            "crop-r"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "crop-top": {
+          "description": "从顶部裁剪的百分比",
+          "valueType": "string",
+          "aliases": [
+            "crop-t"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "height": {
+          "description": "图片显示高度",
+          "valueType": "length",
+          "aliases": [
+            "h"
+          ]
+        },
+        "original-height": {
+          "description": "组图中的原始显示高度",
+          "valueType": "length",
+          "aliases": [
+            "orig-h"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "original-width": {
+          "description": "组图中的原始显示宽度",
+          "valueType": "length",
+          "aliases": [
+            "orig-w"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "paragraphSpacing.after": {
+          "description": "独立图片与题注之间的间距",
+          "valueType": "length",
+          "aliases": [
+            "after"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "visio": {
+          "description": "嵌入可编辑的 Visio 源文件",
+          "valueType": "string",
+          "targets": [
+            "docx"
+          ]
+        },
+        "visio-original-height": {
+          "description": "Visio 原始高度",
+          "valueType": "length",
+          "aliases": [
+            "visio-h"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "visio-original-width": {
+          "description": "Visio 原始宽度",
+          "valueType": "length",
+          "aliases": [
+            "visio-w"
+          ],
+          "targets": [
+            "docx"
+          ]
+        },
+        "width": {
+          "description": "图片显示宽度",
+          "valueType": "length",
+          "aliases": [
+            "w"
+          ]
+        }
+      }
+    },
     "table": {
       "description": "表格题注末尾的属性；例如 : Results {#tbl:results cell_margin=\"0.1cm\"}",
       "targets": [
@@ -220,6 +1137,9 @@
             "left",
             "center",
             "right"
+          ],
+          "aliases": [
+            "align"
           ],
           "targets": [
             "docx"
@@ -240,12 +1160,11 @@
           "docxMetadata": true
         },
         "caption-en": {
-          "description": "英文副题注；与中文题注组成双语题注",
+          "description": "英文题注；显示在主题注之后并共享编号，主题注不限语言",
           "valueType": "string",
           "targets": [
             "docx",
-            "html",
-            "latex"
+            "html"
           ]
         },
         "cell_margin": {
@@ -256,6 +1175,7 @@
             "2pt"
           ],
           "aliases": [
+            "padding",
             "cell-margin"
           ],
           "targets": [
@@ -271,6 +1191,7 @@
             "0.1cm"
           ],
           "aliases": [
+            "pad-bottom",
             "cell-margin-bottom"
           ],
           "targets": [
@@ -286,6 +1207,7 @@
             "0.1cm"
           ],
           "aliases": [
+            "pad-left",
             "cell-margin-left"
           ],
           "targets": [
@@ -301,6 +1223,7 @@
             "0.1cm"
           ],
           "aliases": [
+            "pad-right",
             "cell-margin-right"
           ],
           "targets": [
@@ -316,6 +1239,7 @@
             "0.1cm"
           ],
           "aliases": [
+            "pad-top",
             "cell-margin-top"
           ],
           "targets": [
@@ -335,6 +1259,21 @@
           ],
           "docxMetadata": true
         },
+        "column_widths": {
+          "description": "按列指定宽度，用逗号分隔，每列一个正长度。默认固定列宽，同时设置 width 和自动调整时作为初始列宽",
+          "valueType": "string",
+          "suggestions": [
+            "3cm,6cm"
+          ],
+          "aliases": [
+            "cols",
+            "column-widths"
+          ],
+          "targets": [
+            "docx"
+          ],
+          "docxMetadata": true
+        },
         "custom-style": {
           "description": "应用 reference.docx 中的 Word 表格样式；样式名须与参考文档一致，HTML 应用其中支持的表格外观",
           "valueType": "string",
@@ -347,6 +1286,7 @@
           "description": "应用到所有表格单元格段落的 Word 文本样式",
           "valueType": "string",
           "aliases": [
+            "text-style",
             "custom_text_style"
           ],
           "targets": [
@@ -363,6 +1303,7 @@
             "*"
           ],
           "aliases": [
+            "rev-cols",
             "revision-columns"
           ],
           "targets": [
@@ -379,6 +1320,7 @@
             "*"
           ],
           "aliases": [
+            "rev-rows",
             "revision-rows"
           ],
           "targets": [
@@ -394,6 +1336,7 @@
             "0.8cm"
           ],
           "aliases": [
+            "row-h",
             "row-height"
           ],
           "targets": [
@@ -411,6 +1354,19 @@
           "targets": [
             "latex"
           ]
+        },
+        "width": {
+          "description": "DOCX 表格首选总宽度，支持长度、百分比或 auto，可与 autofit 配合调整列宽",
+          "valueType": "string",
+          "suggestions": [
+            "100%",
+            "12cm",
+            "auto"
+          ],
+          "targets": [
+            "docx"
+          ],
+          "docxMetadata": true
         }
       }
     }
@@ -627,6 +1583,17 @@
             "docx"
           ]
         },
+        "docxBalanceCharacterWidths": {
+          "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "x-papper-section": "layout",
+          "x-papper-targets": [
+            "docx"
+          ]
+        },
         "docxFooter": {
           "description": "DOCX 页脚；null 保留参考文档页脚，空 content 清空页脚",
           "type": [
@@ -735,8 +1702,19 @@
             "docx"
           ]
         },
+        "docxReferenceDoc": {
+          "description": "用于构建 Word 的参考 DOCX 路径，相对于声明它的 Markdown 或样式文件",
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-papper-section": "layout",
+          "x-papper-targets": [
+            "docx"
+          ]
+        },
         "docxStyle": {
-          "description": "按精确 DOCX 样式名称设置段落或字符样式",
+          "description": "按名称配置样式，指定 type 可创建段落或字符样式",
           "type": [
             "object",
             "null"
@@ -749,6 +1727,63 @@
           "additionalProperties": {
             "type": "object",
             "properties": {
+              "type": {
+                "description": "样式类型。指定 paragraph 或 character 时，模板中缺失的样式会自动创建",
+                "x-papper-suggestions": [
+                  "paragraph",
+                  "character"
+                ],
+                "type": "string",
+                "enum": [
+                  "paragraph",
+                  "character"
+                ]
+              },
+              "basedOn": {
+                "description": "继承同类型的已有样式或本次声明的样式，未设置的属性沿用父样式",
+                "type": "string"
+              },
+              "borders": {
+                "description": "段落边框，例如 0.75pt solid #666666；使用 none 清除边框",
+                "type": [
+                  "string",
+                  "object"
+                ],
+                "properties": {
+                  "all": {
+                    "description": "设置段落的四边",
+                    "type": "string"
+                  },
+                  "top": {
+                    "description": "段落上边框",
+                    "type": "string"
+                  },
+                  "bottom": {
+                    "description": "段落下边框",
+                    "type": "string"
+                  },
+                  "left": {
+                    "description": "段落左边框",
+                    "type": "string"
+                  },
+                  "right": {
+                    "description": "段落右边框",
+                    "type": "string"
+                  },
+                  "between": {
+                    "description": "相邻段落之间的边框",
+                    "type": "string"
+                  },
+                  "space": {
+                    "description": "段落文字与边框的距离，例如 3pt",
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
               "fontFamily": {
                 "description": "字体名称，或分别指定西文和中文字体",
                 "type": [
@@ -1236,6 +2271,17 @@
                 "docx"
               ]
             },
+            "docxBalanceCharacterWidths": {
+              "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "x-papper-section": "layout",
+              "x-papper-targets": [
+                "docx"
+              ]
+            },
             "docxFooter": {
               "description": "DOCX 页脚；null 保留参考文档页脚，空 content 清空页脚",
               "type": [
@@ -1344,8 +2390,19 @@
                 "docx"
               ]
             },
+            "docxReferenceDoc": {
+              "description": "用于构建 Word 的参考 DOCX 路径，相对于声明它的 Markdown 或样式文件",
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-papper-section": "layout",
+              "x-papper-targets": [
+                "docx"
+              ]
+            },
             "docxStyle": {
-              "description": "按精确 DOCX 样式名称设置段落或字符样式",
+              "description": "按名称配置样式，指定 type 可创建段落或字符样式",
               "type": [
                 "object",
                 "null"
@@ -1358,6 +2415,63 @@
               "additionalProperties": {
                 "type": "object",
                 "properties": {
+                  "type": {
+                    "description": "样式类型。指定 paragraph 或 character 时，模板中缺失的样式会自动创建",
+                    "x-papper-suggestions": [
+                      "paragraph",
+                      "character"
+                    ],
+                    "type": "string",
+                    "enum": [
+                      "paragraph",
+                      "character"
+                    ]
+                  },
+                  "basedOn": {
+                    "description": "继承同类型的已有样式或本次声明的样式，未设置的属性沿用父样式",
+                    "type": "string"
+                  },
+                  "borders": {
+                    "description": "段落边框，例如 0.75pt solid #666666；使用 none 清除边框",
+                    "type": [
+                      "string",
+                      "object"
+                    ],
+                    "properties": {
+                      "all": {
+                        "description": "设置段落的四边",
+                        "type": "string"
+                      },
+                      "top": {
+                        "description": "段落上边框",
+                        "type": "string"
+                      },
+                      "bottom": {
+                        "description": "段落下边框",
+                        "type": "string"
+                      },
+                      "left": {
+                        "description": "段落左边框",
+                        "type": "string"
+                      },
+                      "right": {
+                        "description": "段落右边框",
+                        "type": "string"
+                      },
+                      "between": {
+                        "description": "相邻段落之间的边框",
+                        "type": "string"
+                      },
+                      "space": {
+                        "description": "段落文字与边框的距离，例如 3pt",
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "fontFamily": {
                     "description": "字体名称，或分别指定西文和中文字体",
                     "type": [
@@ -1771,6 +2885,63 @@
     "docxTextStyle": {
       "type": "object",
       "properties": {
+        "type": {
+          "description": "样式类型。指定 paragraph 或 character 时，模板中缺失的样式会自动创建",
+          "x-papper-suggestions": [
+            "paragraph",
+            "character"
+          ],
+          "type": "string",
+          "enum": [
+            "paragraph",
+            "character"
+          ]
+        },
+        "basedOn": {
+          "description": "继承同类型的已有样式或本次声明的样式，未设置的属性沿用父样式",
+          "type": "string"
+        },
+        "borders": {
+          "description": "段落边框，例如 0.75pt solid #666666；使用 none 清除边框",
+          "type": [
+            "string",
+            "object"
+          ],
+          "properties": {
+            "all": {
+              "description": "设置段落的四边",
+              "type": "string"
+            },
+            "top": {
+              "description": "段落上边框",
+              "type": "string"
+            },
+            "bottom": {
+              "description": "段落下边框",
+              "type": "string"
+            },
+            "left": {
+              "description": "段落左边框",
+              "type": "string"
+            },
+            "right": {
+              "description": "段落右边框",
+              "type": "string"
+            },
+            "between": {
+              "description": "相邻段落之间的边框",
+              "type": "string"
+            },
+            "space": {
+              "description": "段落文字与边框的距离，例如 3pt",
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
         "fontFamily": {
           "description": "字体名称，或分别指定西文和中文字体",
           "type": [
@@ -2417,6 +3588,17 @@
                 "docx"
               ]
             },
+            "docxBalanceCharacterWidths": {
+              "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "x-papper-section": "layout",
+              "x-papper-targets": [
+                "docx"
+              ]
+            },
             "docxFooter": {
               "description": "DOCX 页脚；null 保留参考文档页脚，空 content 清空页脚",
               "type": [
@@ -2525,8 +3707,19 @@
                 "docx"
               ]
             },
+            "docxReferenceDoc": {
+              "description": "用于构建 Word 的参考 DOCX 路径，相对于声明它的 Markdown 或样式文件",
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-papper-section": "layout",
+              "x-papper-targets": [
+                "docx"
+              ]
+            },
             "docxStyle": {
-              "description": "按精确 DOCX 样式名称设置段落或字符样式",
+              "description": "按名称配置样式，指定 type 可创建段落或字符样式",
               "type": [
                 "object",
                 "null"
@@ -2539,6 +3732,63 @@
               "additionalProperties": {
                 "type": "object",
                 "properties": {
+                  "type": {
+                    "description": "样式类型。指定 paragraph 或 character 时，模板中缺失的样式会自动创建",
+                    "x-papper-suggestions": [
+                      "paragraph",
+                      "character"
+                    ],
+                    "type": "string",
+                    "enum": [
+                      "paragraph",
+                      "character"
+                    ]
+                  },
+                  "basedOn": {
+                    "description": "继承同类型的已有样式或本次声明的样式，未设置的属性沿用父样式",
+                    "type": "string"
+                  },
+                  "borders": {
+                    "description": "段落边框，例如 0.75pt solid #666666；使用 none 清除边框",
+                    "type": [
+                      "string",
+                      "object"
+                    ],
+                    "properties": {
+                      "all": {
+                        "description": "设置段落的四边",
+                        "type": "string"
+                      },
+                      "top": {
+                        "description": "段落上边框",
+                        "type": "string"
+                      },
+                      "bottom": {
+                        "description": "段落下边框",
+                        "type": "string"
+                      },
+                      "left": {
+                        "description": "段落左边框",
+                        "type": "string"
+                      },
+                      "right": {
+                        "description": "段落右边框",
+                        "type": "string"
+                      },
+                      "between": {
+                        "description": "相邻段落之间的边框",
+                        "type": "string"
+                      },
+                      "space": {
+                        "description": "段落文字与边框的距离，例如 3pt",
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "fontFamily": {
                     "description": "字体名称，或分别指定西文和中文字体",
                     "type": [
@@ -3026,6 +4276,17 @@
                     "docx"
                   ]
                 },
+                "docxBalanceCharacterWidths": {
+                  "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "x-papper-section": "layout",
+                  "x-papper-targets": [
+                    "docx"
+                  ]
+                },
                 "docxFooter": {
                   "description": "DOCX 页脚；null 保留参考文档页脚，空 content 清空页脚",
                   "type": [
@@ -3134,8 +4395,19 @@
                     "docx"
                   ]
                 },
+                "docxReferenceDoc": {
+                  "description": "用于构建 Word 的参考 DOCX 路径，相对于声明它的 Markdown 或样式文件",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "x-papper-section": "layout",
+                  "x-papper-targets": [
+                    "docx"
+                  ]
+                },
                 "docxStyle": {
-                  "description": "按精确 DOCX 样式名称设置段落或字符样式",
+                  "description": "按名称配置样式，指定 type 可创建段落或字符样式",
                   "type": [
                     "object",
                     "null"
@@ -3148,6 +4420,63 @@
                   "additionalProperties": {
                     "type": "object",
                     "properties": {
+                      "type": {
+                        "description": "样式类型。指定 paragraph 或 character 时，模板中缺失的样式会自动创建",
+                        "x-papper-suggestions": [
+                          "paragraph",
+                          "character"
+                        ],
+                        "type": "string",
+                        "enum": [
+                          "paragraph",
+                          "character"
+                        ]
+                      },
+                      "basedOn": {
+                        "description": "继承同类型的已有样式或本次声明的样式，未设置的属性沿用父样式",
+                        "type": "string"
+                      },
+                      "borders": {
+                        "description": "段落边框，例如 0.75pt solid #666666；使用 none 清除边框",
+                        "type": [
+                          "string",
+                          "object"
+                        ],
+                        "properties": {
+                          "all": {
+                            "description": "设置段落的四边",
+                            "type": "string"
+                          },
+                          "top": {
+                            "description": "段落上边框",
+                            "type": "string"
+                          },
+                          "bottom": {
+                            "description": "段落下边框",
+                            "type": "string"
+                          },
+                          "left": {
+                            "description": "段落左边框",
+                            "type": "string"
+                          },
+                          "right": {
+                            "description": "段落右边框",
+                            "type": "string"
+                          },
+                          "between": {
+                            "description": "相邻段落之间的边框",
+                            "type": "string"
+                          },
+                          "space": {
+                            "description": "段落文字与边框的距离，例如 3pt",
+                            "type": [
+                              "string",
+                              "number"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
                       "fontFamily": {
                         "description": "字体名称，或分别指定西文和中文字体",
                         "type": [
@@ -3468,12 +4797,12 @@
     }
   ],
   "templates": {
-    "styleProject": "# 设置为 true，可在构建期间将 DOCX 公式转换为 MathType OLE 对象。\r\n# 新项目默认启用；本地转换环境不可用时会回退到原生 Word 公式。\r\nmathtype: true\r\n\r\n# MathType 转换后端：rust、rust-sdk、mathtype、auto 或 both。\r\n# rust: 跨平台 LaTeX -> mathtype-rust OLE/MTEF + latex2wmf WMF/JSON。\r\n# mathtype: LaTeX -> MathType OLE TeX 输入 -> OLE/WMF/JSON。\r\n# auto: Windows 且 MathType 可用时依次尝试 mathtype、rust；否则直接使用 rust。\r\n# both: 仅限 Windows；同时使用 rust 和 mathtype，仅比较 OLE 中的 MTEF 公式数据流，不同时发出警告，并采用 mathtype 的结果。\r\nmathtypeConversionMethod: rust\r\n\r\n# 跨平台 rust 后端使用的 SVG 渲染器：ratex 或 typst。\r\n# ratex 直接解析 LaTeX；typst 通过 MiTeX 转换，默认使用内置的 XITS Math 字体，\r\n# 并读取公式框的实际基线深度。\r\nmathtypeSvgBackend: typst\r\n\r\n# Typst 数学字体：可填写字体名称，或 .otf/.ttf/.ttc/.otc 字体文件路径。\r\n# 开箱即用的数学字体：XITS Math、STIX Two Math（本工具内置）、New Computer Modern Math（Typst 内置）。\r\n# 其他字体可先安装后填写名称，或直接填写文件路径，无需安装。\r\n# 相对路径以本 style.yml 所在目录为基准，例如 fonts/STIXTwoMath-Regular.otf。\r\n# 仅影响 rust 路径的公式预览；both 最终采用 MathType 原生结果，不使用此字体设置。\r\n# 字符串表示主体与花体都使用同一字体。例如：\r\n# mathtypeTypstMathFont: XITS Math\r\n# 对象的 font、calligraphicFont 都必须填写，以下也是未配置时的默认值。\r\nmathtypeTypstMathFont:\r\n  font: XITS Math\r\n  calligraphicFont: New Computer Modern Math\r\n\r\n# true 使用 Word 原生 REF/SEQ 域和章节多级列表编号。\r\n# false 保留原有 Pandoc 编号和超链接引用行为。\r\ndocxNativeCrossref: false\r\n\r\n# 设置为 true，可在构建 DOCX 时将引用的 SVG 文件中的本地子图像内嵌。\r\n# 这样既能保持 SVG 文本和矢量元素清晰，又能让链接的子图像在 Word 中可见。\r\n# 当 docxConvertSvgToPng 为 true 时，此功能会自动禁用。\r\ndocxEmbedSvgImages: true\r\n\r\n# 设置为 true，可在构建 DOCX 时将所有引用的 SVG 图像栅格化为 PNG。\r\n# 如果只需栅格化单个 SVG，请为该图像设置 `{to-png=true}`。\r\n# 可再为该图像添加 `to-png-scale=2`，以覆盖全局 PNG 缩放比例。\r\n\r\ndocxConvertSvgToPng: false\r\n# 以下 SVG 转 PNG 尺寸控制选项最多只能启用一个，建议都不启用。\r\n# docxSvgToPngWidth: 1600\r\n# docxSvgToPngDpi: 300\r\n# docxSvgToPngScale: 1\r\n\r\n# 设置 citeproc 折叠数字引文范围的分隔符。设置为 \"-\" 可生成 [1-3]\r\n# citationNumberRangeDelimiter: \"-\"\r\n\r\n# 常规 DOCX 默认连续行号，中文 DOCX 默认不显示。中文需连续行号请显式设置为 true。\r\n# 也可用 '每页重编' 或 '每节重编' 指定重新编号方式。\r\n# docxShowLineNumbers: continuous\r\n\r\n# 自定义 DOCX 页眉；默认保留参考文档页眉，可配置 content 和 alignment，与页脚语法相同。\r\n# 示例：{content: '**Review copy** · []{t=\"pageNum\" format=\"upperRoman\"}', alignment: right}。\r\ndocxHeader: null\r\n\r\n# 自定义 DOCX 页脚；空 content 清空页脚，docxFooter: null 保留参考文档页脚。\r\n# content 支持 Pandoc Markdown；[]{t=\"pageNum\" format=\"upperRoman\"} 可指定页码格式。\r\n# alignment 支持 left、center、right，表格单元格沿用 Markdown 列对齐。\r\ndocxFooter:\r\n  content: '[]{t=\"pageNum\"}'\r\n  alignment: center\r\n\r\n# 手写表格默认 autofit：window、content、fixed；none 不补默认属性，自动生成的布局表格始终跳过。\r\ntableAutofit: none\r\n\r\n# docxPageMargins: # 控制输出的 DOCX 页面边距。\r\n#   top: 2.54cm\r\n#   bottom: 2.54cm\r\n#   left: 3.17cm\r\n#   right: 3.17cm\r\n\r\n# docxStyle: ## DOCX 段落样式格式（后处理时按精确的样式名称应用）\r\n#   Heading 1: { fontSize: 小四 }\r\n#   Heading 2: { fontSize: 小四 }\r\n#   Body Text:\r\n#     firstLineIndentChars: 2\r\n#     paragraphSpacing:\r\n#       before: 0pt\r\n#       after: 0pt\r\n\r\n# reply: 审稿回复输出的覆盖配置。Markdown 顶部 YAML 中的 reply 路径让 build html/docx 自动应用本节\r\n#   docxStyle:\r\n#     Body Text:\r\n#       firstLineIndentChars: 0\r\n#       paragraphSpacing:\r\n#         before: 6pt\r\n#         after: 6pt\r\n#   pandocMetadata: {}\r\n\r\n## 本节会作为 metadata 传给 Pandoc、pandoc-crossref 和 citeproc。\r\n## 请将稿件特有的元数据保留在 manuscript.md 中。构建时，稿件 YAML 头部中定义的值会覆盖这些默认值。\r\n## 可用值参考 https://pandoc.org/MANUAL.html https://lierdakil.github.io/pandoc-crossref/\r\n# pandocMetadata:\r\n#   # 题注前缀格式：{figureTitle} {number}{titleDelim} {caption}\r\n#   figureTitle: \"Figure \"\r\n#   tableTitle: \"Table \"\r\n#   titleDelim: \"\"\r\n\r\n#   # 项目交叉引用格式\r\n#   figPrefix: \"Figure\"\r\n#   tblPrefix: \"Table\"\r\n#   secPrefix: \"Section\"\r\n#   eqnPrefix: \"Equation\"\r\n\r\n#   # 章节编号和自动标签选项\r\n#   linkReferences: true        # 将引用转换为超链接\r\n#   autoSectionLabels: true     # 自动为章节标签添加 \"sec:\" 前缀\r\n#   autoEqnLabels: true         # 为所有行间公式编号\r\n#   numberSections: true        # 为章节编号，如 1.1、1.2 等\r\n#   sectionsDepth: 3            # 章节编号深度\r\n#   subfigGrid: true            # 支持子图网格布局\r\n#   subfigureChildTemplate: ($$i$$) $$t$$\r\n#   subfigureTemplate: $$figureTitle$$ $$i$$$$titleDelim$$ $$t$$\r\n\r\n#   # 参考文献章节标题\r\n#   reference-section-title: References\r\n#   link-citations: true\r\n\r\n#   # 引文样式语言（CSL）文件\r\n#   # 默认：一般 DOCX 使用 Vancouver；中文 DOCX 使用内置 GB/T 7714—2015（顺序编码，双语）\r\n#   # 可从 https://www.zotero.org/styles 下载 CSL 文件\r\n#   csl: pandoc/csl/elsevier-vancouver.csl\r\n"
+    "styleProject": "# 设置为 true，可在构建期间将 DOCX 公式转换为 MathType OLE 对象。\n# 新项目默认启用；本地转换环境不可用时会回退到原生 Word 公式。\nmathtype: true\n\n# MathType 转换后端：rust、rust-sdk、mathtype、auto 或 both。\n# rust: 跨平台 LaTeX -> mathtype-rust OLE/MTEF + latex2wmf WMF/JSON。\n# mathtype: LaTeX -> MathType OLE TeX 输入 -> OLE/WMF/JSON。\n# auto: Windows 且 MathType 可用时依次尝试 mathtype、rust；否则直接使用 rust。\n# both: 仅限 Windows；同时使用 rust 和 mathtype，仅比较 OLE 中的 MTEF 公式数据流，不同时发出警告，并采用 mathtype 的结果。\nmathtypeConversionMethod: rust\n\n# 跨平台 rust 后端使用的 SVG 渲染器：ratex 或 typst。\n# ratex 直接解析 LaTeX；typst 通过 MiTeX 转换，默认使用内置的 XITS Math 字体，\n# 并读取公式框的实际基线深度。\nmathtypeSvgBackend: typst\n\n# Typst 数学字体：可填写字体名称，或 .otf/.ttf/.ttc/.otc 字体文件路径。\n# 开箱即用的数学字体：XITS Math、STIX Two Math（本工具内置）、New Computer Modern Math（Typst 内置）。\n# 其他字体可先安装后填写名称，或直接填写文件路径，无需安装。\n# 相对路径以本 style.yml 所在目录为基准，例如 fonts/STIXTwoMath-Regular.otf。\n# 仅影响 rust 路径的公式预览；both 最终采用 MathType 原生结果，不使用此字体设置。\n# 字符串表示主体与花体都使用同一字体。例如：\n# mathtypeTypstMathFont: XITS Math\n# 对象的 font、calligraphicFont 都必须填写，以下也是未配置时的默认值。\nmathtypeTypstMathFont:\n  font: XITS Math\n  calligraphicFont: New Computer Modern Math\n\n# true 使用 Word 原生 REF/SEQ 域和章节多级列表编号。\n# false 保留原有 Pandoc 编号和超链接引用行为。\ndocxNativeCrossref: false\n\n# 设置为 true，可在构建 DOCX 时将引用的 SVG 文件中的本地子图像内嵌。\n# 这样既能保持 SVG 文本和矢量元素清晰，又能让链接的子图像在 Word 中可见。\n# 当 docxConvertSvgToPng 为 true 时，此功能会自动禁用。\ndocxEmbedSvgImages: true\n\n# 设置为 true，可在构建 DOCX 时将所有引用的 SVG 图像栅格化为 PNG。\n# 如果只需栅格化单个 SVG，请为该图像设置 `{to-png=true}`。\n# 可再为该图像添加 `to-png-scale=2`，以覆盖全局 PNG 缩放比例。\n\ndocxConvertSvgToPng: false\n# 以下 SVG 转 PNG 尺寸控制选项最多只能启用一个，建议都不启用。\n# docxSvgToPngWidth: 1600\n# docxSvgToPngDpi: 300\n# docxSvgToPngScale: 1\n\n# 设置 citeproc 折叠数字引文范围的分隔符。设置为 \"-\" 可生成 [1-3]\n# citationNumberRangeDelimiter: \"-\"\n\n# 常规 DOCX 默认连续行号，中文 DOCX 默认不显示。中文需连续行号请显式设置为 true。\n# 也可用 '每页重编' 或 '每节重编' 指定重新编号方式。\n# docxShowLineNumbers: continuous\n\n# 自定义 DOCX 页眉；默认保留参考文档页眉，可配置 content 和 alignment，与页脚语法相同。\n# 示例：{content: '**Review copy** · []{t=\"pageNum\" format=\"upperRoman\"}', alignment: right}。\ndocxHeader: null\n\n# 自定义 DOCX 页脚；空 content 清空页脚，docxFooter: null 保留参考文档页脚。\n# content 支持 Pandoc Markdown；[]{t=\"pageNum\" format=\"upperRoman\"} 可指定页码格式。\n# alignment 支持 left、center、right，表格单元格沿用 Markdown 列对齐。\ndocxFooter:\n  content: '[]{t=\"pageNum\"}'\n  alignment: center\n\n# 手写表格默认 autofit：window、content、fixed；none 不补默认属性，自动生成的布局表格始终跳过。\ntableAutofit: none\n\n# docxPageMargins: # 控制输出的 DOCX 页面边距。\n#   top: 2.54cm\n#   bottom: 2.54cm\n#   left: 3.17cm\n#   right: 3.17cm\n\n# docxStyle: ## DOCX 段落样式格式（后处理时按精确的样式名称应用）\n#   Heading 1: { fontSize: 小四 }\n#   Heading 2: { fontSize: 小四 }\n#   Body Text:\n#     firstLineIndentChars: 2\n#     paragraphSpacing:\n#       before: 0pt\n#       after: 0pt\n\n# reply: 审稿回复输出的覆盖配置。Markdown 顶部 YAML 中的 reply 路径让 build html/docx 自动应用本节\n#   docxStyle:\n#     Body Text:\n#       firstLineIndentChars: 0\n#       paragraphSpacing:\n#         before: 6pt\n#         after: 6pt\n#   pandocMetadata: {}\n\n## 本节会作为 metadata 传给 Pandoc、pandoc-crossref 和 citeproc。\n## 请将稿件特有的元数据保留在 manuscript.md 中。构建时，稿件 YAML 头部中定义的值会覆盖这些默认值。\n## 可用值参考 https://pandoc.org/MANUAL.html https://lierdakil.github.io/pandoc-crossref/\n# pandocMetadata:\n#   # 题注前缀格式：{figureTitle} {number}{titleDelim} {caption}\n#   figureTitle: \"Figure \"\n#   tableTitle: \"Table \"\n#   titleDelim: \"\"\n\n#   # 项目交叉引用格式\n#   figPrefix: \"Figure\"\n#   tblPrefix: \"Table\"\n#   secPrefix: \"Section\"\n#   eqnPrefix: \"Equation\"\n\n#   # 章节编号和自动标签选项\n#   linkReferences: true        # 将引用转换为超链接\n#   autoSectionLabels: true     # 自动为章节标签添加 \"sec:\" 前缀\n#   autoEqnLabels: true         # 为所有行间公式编号\n#   numberSections: true        # 为章节编号，如 1.1、1.2 等\n#   sectionsDepth: 3            # 章节编号深度\n#   subfigGrid: true            # 支持子图网格布局\n#   subfigureChildTemplate: ($$i$$) $$t$$\n#   subfigureTemplate: $$figureTitle$$ $$i$$$$titleDelim$$ $$t$$\n\n#   # 参考文献章节标题\n#   reference-section-title: References\n#   link-citations: true\n\n#   # 引文样式语言（CSL）文件\n#   # 默认：一般 DOCX 使用 Vancouver；中文 DOCX 使用内置 GB/T 7714—2015（顺序编码，双语）\n#   # 可从 https://www.zotero.org/styles 下载 CSL 文件\n#   csl: pandoc/csl/elsevier-vancouver.csl\n"
   },
   "defaults": {
     "standard": {
       "mathtype": true,
-      "mathtypeConversionMethod": "both",
+      "mathtypeConversionMethod": "rust",
       "mathtypeSvgBackend": "typst",
       "mathtypeTypstMathFont": "New Computer Modern Math",
       "docxNativeCrossref": false,
@@ -3542,7 +4871,7 @@
     },
     "chinese": {
       "mathtype": true,
-      "mathtypeConversionMethod": "both",
+      "mathtypeConversionMethod": "rust",
       "mathtypeSvgBackend": "typst",
       "mathtypeTypstMathFont": "New Computer Modern Math",
       "docxNativeCrossref": false,

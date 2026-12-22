@@ -20,7 +20,8 @@ function domainFor(group: AttributeGroup): Domain | undefined {
   if (!element) return undefined;
   const discriminators = group.tokens.filter((token) => token.key === element.discriminator);
   const variant = discriminators.length === 1 ? variantFor(element, discriminators[0].value) : undefined;
-  const fields = { ...element.properties, ...variant?.properties };
+  // A directive uses its own fields, independent of the surrounding paragraph format.
+  const fields = { ...(group.context === "div" && discriminators.length ? {} : element.properties), ...variant?.properties };
   if (element.discriminator) {
     fields[element.discriminator] = { description: element.description, valueType: "string",
       values: Object.entries(element.variants ?? {}).flatMap(([key, variant]) => [key, ...(variant.aliases ?? [])]) };
@@ -80,14 +81,16 @@ export function getAttributeSuggestions(text: string, offset: number, groups = g
       start: valueToken.valueStart!, end: valueToken.valueEnd!, insertText: insertedValue(value, valueToken, group.outerQuote), kind: "value" }));
   }
   const keyToken = group.tokens.find((token) => token.start <= offset && offset <= token.keyEnd);
-  if (keyToken && !/^[\w-]+$/.test(keyToken.key)) return [];
+  if (keyToken && !/^[\w-]+(?:\.[\w-]*)*$/.test(keyToken.key)) return [];
   // Text within a filled token (including a closing quote) is not a new attribute position.
   if (!keyToken && group.tokens.some((token) => token.start <= offset && offset < token.end)) return [];
   const used = new Set(group.tokens.filter((token) => token !== keyToken)
     .map((token) => fieldFor(domain, token.key)?.[0] ?? token.key));
   const prefix = text.slice(keyToken?.start ?? offset, offset);
   return Object.entries(domain.fields).filter(([key]) => !used.has(key)).flatMap(([key, field]) => {
-    const names = prefix ? [key, ...(field.aliases ?? [])].filter((name) => name.startsWith(prefix)) : [key];
+    const choices = [key, ...(field.aliases ?? [])];
+    const names = prefix ? choices.filter((name) => name.startsWith(prefix))
+      : group.context === "emptySpan" || group.tokens.some((token) => token.key === "t") ? [key] : choices.slice(0, 2);
     return names.map((name) => {
       const quote = group.outerQuote === '"' ? "'" : '"';
       const insertText = keyToken?.valueStart !== undefined ? name : `${name}=${quote}${quote}`;

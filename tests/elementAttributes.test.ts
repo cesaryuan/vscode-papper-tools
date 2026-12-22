@@ -41,6 +41,19 @@ test("table attribute edits retain labels, aliases, values and surrounding manus
   assert.deepEqual(labels(api, ': Results {#tbl:par¦}'), []);
 });
 
+test("short and dotted attribute names follow the paragraph, directive and image contexts", () => {
+  const api = fixture();
+  assert.equal(complete(api, '::: {font-z¦}', "font-zh"), '::: {font-zh=""}');
+  assert.equal(complete(api, '::: {fontFamily.ch¦}', "fontFamily.chinese"), '::: {fontFamily.chinese=""}');
+  assert(labels(api, '::: {¦}').includes("size"));
+  assert(!labels(api, '::: {size="12pt" ¦}').includes("fontSize"));
+  assert(!labels(api, '::: {fontSize="12pt" s¦}').includes("size"));
+  assert.deepEqual(labels(api, '::: {t="toc" ¦}').sort(), ["depth", "title"]);
+  assert.equal(complete(api, '![图](foo.png){crop-¦}', "crop-l"), '![图](foo.png){crop-l=""}');
+  assert.deepEqual(labels(api, '[图](foo.png){crop-¦}'), []);
+  assert.deepEqual(labels(api, '`![图](foo.png){crop-¦}`'), []);
+});
+
 test("empty spans select their exact t domain even when t follows the cursor", () => {
   const api = fixture();
   assert.deepEqual(labels(api, '[]{¦ t="toc"}').sort(), ["depth", "title"]);

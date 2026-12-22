@@ -3,12 +3,7 @@ import { MarkdownSyntax, maskSourceRanges } from "../markdownSyntax";
 
 export type AttributeToken = { key: string; start: number; keyEnd: number; end: number;
   value?: string; valueStart?: number; valueEnd?: number; quote?: string; quotePrefix?: string; closed?: boolean };
-export type AttributeGroup = { context: "table" | "emptySpan"; start: number; end: number; tokens: AttributeToken[]; outerQuote?: string };
-/** Shares literal context with highlights and references while retaining unfinished attributes for completion. */
-function sourceWithoutLiterals(text: string): string {
-  const syntax = new MarkdownSyntax(text);
-  return maskSourceRanges(text, [...syntax.literalRanges, ...syntax.math]);
-}
+export type AttributeGroup = { context: "table" | "emptySpan" | "div" | "image"; start: number; end: number; tokens: AttributeToken[]; outerQuote?: string };
 
 /** Distinguishes escaped delimiters from source markup, including doubled backslashes. */
 function escaped(text: string, offset: number): boolean {
@@ -23,6 +18,7 @@ function contextAt(text: string, offset: number): AttributeGroup["context"] | un
   if (before === "[]" && !escaped(text, offset - 2) && text[offset - 3] !== "!") return "emptySpan";
   const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
   const prefix = text.slice(lineStart, offset);
+  if (/^ {0,3}(?:>\s*)*:{3,}\s*$/.test(prefix)) return "div";
   if (/^ {0,3}(?:>\s*)*(?::\s|Table\s*:)/i.test(prefix)
     && !/\{/.test(prefix)) return "table";
   return undefined;
@@ -72,18 +68,18 @@ function readGroup(text: string, start: number, context: AttributeGroup["context
 }
 
 /** Scans nested empty spans in quoted Markdown stories without confusing their outer attributes. */
-function scanGroups(text: string, start: number, limit: number, depth = 0, outerQuote?: string): AttributeGroup[] {
+function scanGroups(text: string, start: number, limit: number, images: Set<number>, depth = 0, outerQuote?: string): AttributeGroup[] {
   const groups: AttributeGroup[] = [];
   for (let offset = start; offset < limit; offset += 1) {
     if (text[offset] !== "{" || escaped(text, offset)) continue;
-    const context = contextAt(text, offset);
+    const context = images.has(offset) ? "image" : contextAt(text, offset);
     if (!context) continue;
     const group = readGroup(text, offset, context, limit, outerQuote);
     groups.push(group);
     if (depth < 4) {
       for (const token of group.tokens) {
         if (token.quote && token.valueStart !== undefined && token.valueEnd !== undefined) {
-          groups.push(...scanGroups(text, token.valueStart, token.valueEnd, depth + 1, token.quote));
+          groups.push(...scanGroups(text, token.valueStart, token.valueEnd, images, depth + 1, token.quote));
         }
       }
     }
@@ -94,6 +90,8 @@ function scanGroups(text: string, start: number, limit: number, depth = 0, outer
 
 /** Returns absolute source ranges for supported contexts, including a missing closing brace. */
 export function getAttributeGroups(text: string): AttributeGroup[] {
-  const source = sourceWithoutLiterals(text);
-  return scanGroups(source, 0, source.length);
+  const syntax = new MarkdownSyntax(text);
+  const source = maskSourceRanges(text, [...syntax.literalRanges, ...syntax.math]);
+  // Destinations are masked as literals, so retain their image boundaries separately.
+  return scanGroups(source, 0, source.length, new Set(syntax.imageDestinations));
 }

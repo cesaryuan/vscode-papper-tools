@@ -281,6 +281,16 @@ test("bilingual crossref conversion renders both panel captions and retains the 
   }
 });
 
+test("import preserves panel crops and widths from compact Papper exports", () => {
+  const source = '::: {#fig:group}\n![A](a.png){w="40%" orig-w="2in" crop-l="10"} ![B](b.png){width="60%"}\n\nCaption\n:::';
+  const { figure } = importMarkdownGroup(source, 15);
+  assert.deepEqual(figure.layout.weights, [40, 60]);
+  const first = figure.elements[0];
+  assert(first.kind === "panel");
+  assert.equal(first.crop.left, 10);
+  assert.throws(() => importMarkdownGroup(source.replace("crop-l=", 'crop-left="1" crop-l='), 15));
+});
+
 test("conversion refuses stale source, mixed content and reference forms it cannot safely preserve", () => {
   const source = '::: {#fig:group}\n![A](a.png){#fig:a width="50%"} ![B](b.png){#fig:b width="50%"}\n\nCaption\n:::';
   const group = importMarkdownGroup(source, 15);
