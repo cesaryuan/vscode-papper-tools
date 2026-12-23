@@ -235,6 +235,18 @@
             "indent-right"
           ]
         },
+        "labels": {
+          "description": "子图网格（{#fig:...}）是否显示 pandoc-crossref 自动生成的 (a)/(b) 子图标签，默认 true；设为 false 可隐藏子图标签",
+          "valueType": "boolean",
+          "values": [
+            "true",
+            "false"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
         "lineSpacing": {
           "description": "正数行距倍数（含 lines/行）、命名行距或固定长度行距（pt、cm、mm、in）",
           "valueType": "string",
