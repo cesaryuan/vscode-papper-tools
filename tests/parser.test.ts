@@ -140,6 +140,15 @@ function preservesHtmlDivContainers(): void {
   const parent = parsed.labels[0];
   assert.equal(text.slice(parent.offset, parent.endOffset), "fig:parent");
   assert.deepEqual(parent.containerRange, { start: { line: 1, character: 0 }, end: { line: 5, character: 6 } });
+
+  const fenced = [
+    '::: {#fig:fenced caption-en="A {b} c"} :::',
+    '![Sub](sub.png){#fig:fenced-a}',
+    ':::',
+  ].join("\n");
+  const parsedFenced = parsePandocDocument(fenced);
+  assert.deepEqual(parsedFenced.labels.map((label) => label.label), ["fig:fenced", "fig:fenced-a"]);
+  assert.deepEqual(parsedFenced.labels[0].containerRange, { start: { line: 0, character: 0 }, end: { line: 2, character: 3 } });
 }
 
-test("raw Div containers ignore literal and quoted tag lookalikes", preservesHtmlDivContainers);
+test("raw and fenced Div containers retain container ranges and ignore literal lookalikes", preservesHtmlDivContainers);

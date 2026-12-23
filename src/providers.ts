@@ -1749,8 +1749,8 @@ function findNearestHeadingSymbol(symbols: vscode.DocumentSymbol[], line: number
 /**
  * Finds the nearest div label that contains another label.
  *
- * This is the subfigure special case: only labels created from HTML div ids act
- * as outline containers, so ordinary image/table labels stay as siblings.
+ * This is the subfigure special case: only labels created from HTML or fenced div ids act
+ * as containers, so ordinary image/table labels stay as siblings.
  *
  * @param labels Candidate labels.
  * @param child Child label.
@@ -1827,9 +1827,37 @@ export function updateDiagnostics(document: vscode.TextDocument, index: PandocWo
     }
   }
 
+  const containerLabels = parsed.labels.filter((entry) => entry.containerRange);
+  const subfigures = new Set<LabelEntry>();
+  const referencedParentFigures = new Set<LabelEntry>();
+
+  // Subfigures belong to their enclosing figure container: never warn on subfigures themselves,
+  // and treat referencing any subfigure as referencing its parent figure.
+  for (const label of parsed.labels) {
+    if (label.prefix !== "fig") {
+      continue;
+    }
+    const parent = findNearestContainerLabel(containerLabels, label);
+    if (parent?.prefix !== "fig") {
+      continue;
+    }
+    subfigures.add(label);
+    if (parsed.referenceMap.has(label.label)) {
+      for (let ancestor: LabelEntry | undefined = parent; ancestor?.prefix === "fig" && !referencedParentFigures.has(ancestor); ) {
+        referencedParentFigures.add(ancestor);
+        ancestor = findNearestContainerLabel(containerLabels, ancestor);
+      }
+    }
+  }
+
   for (const label of parsed.labels) {
     // Count only parsed references in this document; literal examples and other manuscripts cannot mark a figure/table as used.
-    if ((label.prefix === "fig" || label.prefix === "tbl") && !parsed.referenceMap.has(label.label)) {
+    if (
+      (label.prefix === "fig" || label.prefix === "tbl")
+      && !subfigures.has(label)
+      && !parsed.referenceMap.has(label.label)
+      && !referencedParentFigures.has(label)
+    ) {
       const diagnostic = new vscode.Diagnostic(
         toRange(label.fullRange),
         t("Unreferenced Pandoc figure or table: {0}", label.label),

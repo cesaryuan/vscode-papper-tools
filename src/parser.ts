@@ -129,9 +129,15 @@ class PandocDocumentBuilder {
 
   /** Bounds unfinished Divs at EOF so editing an opener still produces a finite decoration. */
   private addFencedDiv(opening: { line: SourceLine; marker: FencedDivMarker; depth: number }, closing: SourceLine, closingLength?: number): void {
+    const range = this.syntax.range(opening.line.start, closing.end);
     this.parsed.fencedDivs.push({ uriText: this.uriText, depth: opening.depth, attributes: opening.marker.attributeText,
       closed: closingLength !== undefined, openingFenceLength: opening.marker.fenceLength, closingFenceLength: closingLength,
-      range: this.syntax.range(opening.line.start, closing.end) });
+      range });
+    if (opening.marker.attributeText?.startsWith('{')) {
+      const attributeOffset = opening.line.text.indexOf('{');
+      const label = attributeOffset >= 0 ? this.labelsByAttribute.get(opening.line.start + attributeOffset) : undefined;
+      if (label) label.containerRange = range;
+    }
   }
 
   /** Associates only adjacent equation attributes with math and retains soft-break source ranges. */

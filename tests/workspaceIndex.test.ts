@@ -185,3 +185,56 @@ function diagnosesUnreferencedFiguresAndTables(): void {
 }
 
 test("Problems warn for unused figures/tables and clear after prose references are added", diagnosesUnreferencedFiguresAndTables);
+
+/** Subfigures inside HTML or fenced figure containers never report unreferenced warnings and satisfy their parent figure when cited. */
+function skipsUnreferencedWarningsForSubfigures(): void {
+  const fixture = new IndexFixture();
+  const base = [
+    '<div id="fig:html-group">',
+    "![A](a.png){#fig:html-group-a}",
+    "![B](b.png){#fig:html-group-b}",
+    "",
+    "HTML subfigure caption.",
+    "</div>",
+    "",
+    "::: {#fig:fenced-group}",
+    "![A](a.png){#fig:fenced-group-a}",
+    "![B](b.png){#fig:fenced-group-b}",
+    "",
+    "Fenced subfigure caption.",
+    ":::",
+    "",
+    "::: {#sec:appendix}",
+    "![Standalone](standalone.png){#fig:standalone}",
+    ":::",
+  ].join("\n");
+  const document = fixture.document("subfigures.md", base);
+  let problems: readonly vscode.Diagnostic[] = [];
+  const collection = {
+    /** Captures the complete Problems replacement on each editor refresh. */
+    set(_uri: vscode.Uri, entries: readonly vscode.Diagnostic[]) { problems = entries; },
+  } as vscode.DiagnosticCollection;
+
+  // When nothing is referenced, warn only on top-level parent/standalone figures, never on subfigures.
+  fixture.updateDiagnostics(document, fixture.index, collection);
+  assert.deepEqual(
+    problems.map((problem) => problem.message),
+    [
+      "Unreferenced Pandoc figure or table: fig:html-group",
+      "Unreferenced Pandoc figure or table: fig:fenced-group",
+      "Unreferenced Pandoc figure or table: fig:standalone",
+    ],
+  );
+
+  // Referencing the parent or any child subfigure clears the parent warning without warning on sibling subfigures.
+  const edited = document as unknown as { version: number; getText: () => string };
+  edited.version += 1;
+  edited.getText = () => `${base}\nSee @fig:html-group and @fig:fenced-group-a.`;
+  fixture.updateDiagnostics(document, fixture.index, collection);
+  assert.deepEqual(
+    problems.map((problem) => problem.message),
+    ["Unreferenced Pandoc figure or table: fig:standalone"],
+  );
+}
+
+test("Subfigures never trigger unreferenced warnings and child references satisfy their parent figure", skipsUnreferencedWarningsForSubfigures);
