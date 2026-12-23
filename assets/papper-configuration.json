@@ -214,55 +214,60 @@
           ]
         },
         "indentation.left": {
-          "description": "左缩进，支持 cm、mm、in、pt",
+          "description": "左缩进，支持 cm、mm、in、pt 或字符数（ch、chars、字符）",
           "valueType": "length",
           "suggestions": [
-            "0.5cm"
+            "0.5cm",
+            "2ch"
           ],
           "aliases": [
             "indent-left"
           ]
         },
         "indentation.right": {
-          "description": "右缩进，支持 cm、mm、in、pt",
+          "description": "右缩进，支持 cm、mm、in、pt 或字符数（ch、chars、字符）",
           "valueType": "length",
           "suggestions": [
-            "0.5cm"
+            "0.5cm",
+            "2ch"
           ],
           "aliases": [
             "indent-right"
           ]
         },
         "lineSpacing": {
-          "description": "正数行距倍数、命名行距或固定 pt 行距",
+          "description": "正数行距倍数（含 lines/行）、命名行距或固定长度行距（pt、cm、mm、in）",
           "valueType": "string",
           "suggestions": [
             "1.5",
             "single",
             "double",
-            "18pt"
+            "18pt",
+            "0.7cm"
           ],
           "aliases": [
             "line"
           ]
         },
         "paragraphSpacing.after": {
-          "description": "每个段落的段后间距，使用 pt",
+          "description": "每个段落的段后间距，支持 pt、cm、mm、in 或行数（lines、行）",
           "valueType": "length",
           "suggestions": [
             "0pt",
-            "6pt"
+            "6pt",
+            "0.5 lines"
           ],
           "aliases": [
             "after"
           ]
         },
         "paragraphSpacing.before": {
-          "description": "每个段落的段前间距，使用 pt",
+          "description": "每个段落的段前间距，支持 pt、cm、mm、in 或行数（lines、行）",
           "valueType": "length",
           "suggestions": [
             "0pt",
-            "6pt"
+            "6pt",
+            "0.5 lines"
           ],
           "aliases": [
             "before"
@@ -393,6 +398,34 @@
                 "CardText",
                 "OrdText",
                 "Hex"
+              ]
+            }
+          }
+        },
+        "pageRef": {
+          "description": "引用指定目标（标题、图表或书签）所在页码；生成可在 Word 中更新的 PAGEREF 域",
+          "properties": {
+            "link": {
+              "description": "是否生成可点击的内部跳转超链接（\\h 开关），默认 true",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "result": {
+              "description": "Word 更新域之前显示的初始页码文本，默认 1",
+              "valueType": "string",
+              "suggestions": [
+                "1",
+                "I"
+              ]
+            },
+            "target": {
+              "description": "必填，目标元素的 ID（如 sec:intro 或 #sec:intro）",
+              "valueType": "string",
+              "suggestions": [
+                "sec:intro"
               ]
             }
           }
@@ -762,6 +795,34 @@
                 "CardText",
                 "OrdText",
                 "Hex"
+              ]
+            }
+          }
+        },
+        "pageRef": {
+          "description": "引用指定目标（标题、图表或书签）所在页码；生成可在 Word 中更新的 PAGEREF 域",
+          "properties": {
+            "link": {
+              "description": "是否生成可点击的内部跳转超链接（\\h 开关），默认 true",
+              "valueType": "boolean",
+              "values": [
+                "true",
+                "false"
+              ]
+            },
+            "result": {
+              "description": "Word 更新域之前显示的初始页码文本，默认 1",
+              "valueType": "string",
+              "suggestions": [
+                "1",
+                "I"
+              ]
+            },
+            "target": {
+              "description": "必填，目标元素的 ID（如 sec:intro 或 #sec:intro）",
+              "valueType": "string",
+              "suggestions": [
+                "sec:intro"
               ]
             }
           }
@@ -1159,6 +1220,18 @@
           ],
           "docxMetadata": true
         },
+        "bold": {
+          "description": "表格单元格文字默认加粗状态；保留显式段内加粗和字符样式",
+          "valueType": "boolean",
+          "values": [
+            "true",
+            "false"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
         "caption-en": {
           "description": "英文题注；显示在主题注之后并共享编号，主题注不限语言",
           "valueType": "string",
@@ -1294,6 +1367,127 @@
             "html"
           ],
           "docxMetadata": true
+        },
+        "fontColor": {
+          "description": "表格单元格文字颜色，支持十六进制或 rgb 写法",
+          "valueType": "string",
+          "suggestions": [
+            "#005588",
+            "rgb(0, 0, 0)"
+          ],
+          "aliases": [
+            "color"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "fontFamily": {
+          "description": "同时设置表格单元格的西文和中文字体；同一表格中不可与字体槽位属性混用",
+          "valueType": "string",
+          "suggestions": [
+            "Times New Roman"
+          ],
+          "aliases": [
+            "font"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "fontFamily.chinese": {
+          "description": "表格单元格中文字体",
+          "valueType": "string",
+          "suggestions": [
+            "SimSun",
+            "宋体"
+          ],
+          "aliases": [
+            "font-zh"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "fontFamily.western": {
+          "description": "表格单元格西文字体",
+          "valueType": "string",
+          "suggestions": [
+            "Times New Roman"
+          ],
+          "aliases": [
+            "font-west"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "fontSize": {
+          "description": "表格单元格正数字号，支持 pt 或 Word 中文字号",
+          "valueType": "string",
+          "suggestions": [
+            "10.5pt",
+            "12pt",
+            "小五"
+          ],
+          "aliases": [
+            "size"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "lineSpacing": {
+          "description": "表格单元格正数行距倍数（含 lines/行）、命名行距或固定长度行距（pt、cm、mm、in）",
+          "valueType": "string",
+          "suggestions": [
+            "1.25",
+            "1.5",
+            "single",
+            "18pt"
+          ],
+          "aliases": [
+            "line"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "paragraphSpacing.after": {
+          "description": "表格单元格段落的段后间距，支持 pt、cm、mm、in 或行数（lines、行）",
+          "valueType": "length",
+          "suggestions": [
+            "0pt",
+            "3pt"
+          ],
+          "aliases": [
+            "after"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
+        },
+        "paragraphSpacing.before": {
+          "description": "表格单元格段落的段前间距，支持 pt、cm、mm、in 或行数（lines、行）",
+          "valueType": "length",
+          "suggestions": [
+            "0pt",
+            "3pt"
+          ],
+          "aliases": [
+            "before"
+          ],
+          "targets": [
+            "docx",
+            "html"
+          ]
         },
         "revision_columns": {
           "description": "标红指定列；从 1 开始计数，用逗号分隔；* 表示全部列并标红题注",
@@ -4937,6 +5131,9 @@
         },
         "题注": {
           "fontSize": "五号",
+          "bold": false
+        },
+        "目录 1": {
           "bold": false
         }
       },
