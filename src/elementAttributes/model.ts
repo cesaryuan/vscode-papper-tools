@@ -5,7 +5,7 @@ import { getAttributeGroups, type AttributeGroup, type AttributeToken } from "./
 
 export type AttributeHelp = { label: string; description: string; targets: string[]; values: string[]; aliases: string[] };
 export type AttributeSuggestion = AttributeHelp & { start: number; end: number; insertText: string; placeholder?: number; kind: "key" | "value" };
-export type AttributeHoverInfo = AttributeHelp & { start: number; end: number };
+export type AttributeHoverInfo = AttributeHelp & { start: number; end: number; heading?: string };
 type Domain = { element: ElementDefinition; variant?: AttributeVariant; fields: Record<string, AttributeDefinition> };
 
 /** Matches exact authored discriminator values, including aliases supplied by Papper. */
@@ -101,20 +101,38 @@ export function getAttributeSuggestions(text: string, offset: number, groups = g
   });
 }
 
-/** Provides key and value hover ranges only for properties accepted by the selected element type. */
+/** Provides key, value, and directive-opener hover ranges for properties accepted by the element. */
 export function getAttributeHoverEntries(text: string, groups = getAttributeGroups(text)): AttributeHoverInfo[] {
   const entries: AttributeHoverInfo[] = [];
   for (const group of groups) {
     const domain = domainFor(group);
     if (!domain) continue;
+    const discriminator = domain.element.discriminator;
+    if (group.context === "emptySpan" && group.start >= 2 && discriminator) {
+      const token = group.tokens.find((item) => item.key === discriminator);
+      const help = helpFor(domain, discriminator, domain.fields[discriminator], token?.value);
+      const heading = token?.value ? `[]{${discriminator}="${token.value}"}` : `[]{${discriminator}="..."}`;
+      entries.push({
+        ...help,
+        values: domain.variant ? [] : help.values,
+        aliases: domain.variant?.aliases ?? [],
+        label: discriminator,
+        heading,
+        start: group.start - 2,
+        end: group.start + 1,
+      });
+    }
     for (const token of group.tokens) {
       const entry = fieldFor(domain, token.key);
       if (!entry) continue;
       const [key, field] = entry;
       const help = helpFor(domain, key, field, token.value);
-      entries.push({ ...help, label: token.key, start: token.start, end: token.keyEnd });
+      const isDirective = key === discriminator && !!token.value;
+      const heading = isDirective ? `${key}="${token.value}"` : token.key;
+      const hoverHelp = isDirective && domain.variant ? { ...help, aliases: domain.variant.aliases ?? [] } : help;
+      entries.push({ ...hoverHelp, label: token.key, heading, start: token.start, end: token.keyEnd });
       if (token.valueStart !== undefined && token.valueEnd !== undefined && token.valueEnd > token.valueStart) {
-        entries.push({ ...help, label: token.key, start: token.valueStart, end: token.valueEnd });
+        entries.push({ ...hoverHelp, label: token.key, heading, start: token.valueStart, end: token.valueEnd });
       }
     }
   }

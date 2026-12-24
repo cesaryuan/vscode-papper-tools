@@ -1,0 +1,489 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Papper Markdown Directives",
+  "scopeName": "markdown.papper.directives.injection",
+  "injectionSelector": "L:text.html.markdown -markup.fenced_code -markup.inline.raw -markup.raw.block -meta.embedded -markup.math -comment.block.html -comment.frontmatter",
+  "patterns": [
+    {
+      "include": "#papper-empty-span"
+    },
+    {
+      "include": "#papper-fenced-div-opener"
+    }
+  ],
+  "repository": {
+    "papper-empty-span": {
+      "name": "meta.directive.empty-span.papper",
+      "begin": "(?<![\\\\!])(\\[\\])(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.papper"
+        },
+        "2": {
+          "name": "punctuation.section.braces.begin.papper"
+        }
+      },
+      "end": "(\\})|(^\\s*$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.braces.end.papper"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#papper-attributes"
+        }
+      ]
+    },
+    "papper-empty-span-escaped": {
+      "name": "meta.directive.empty-span.nested.papper",
+      "begin": "(?<![\\\\!])(\\[\\])(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.papper"
+        },
+        "2": {
+          "name": "punctuation.section.braces.begin.papper"
+        }
+      },
+      "end": "(\\})|(?=\")|(^\\s*$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.braces.end.papper"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#papper-attributes-escaped"
+        }
+      ]
+    },
+    "papper-fenced-div-opener": {
+      "name": "meta.directive.fenced-div.papper",
+      "begin": "^([ \\t]*(?:>[ \\t]*)*:{3,}[ \\t]*)(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.fenced-div.papper"
+        },
+        "2": {
+          "name": "punctuation.section.braces.begin.papper"
+        }
+      },
+      "end": "(\\})|(?=$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.braces.end.papper"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#papper-attributes"
+        }
+      ]
+    },
+    "papper-attributes": {
+      "patterns": [
+        {
+          "include": "#papper-directive-type"
+        },
+        {
+          "include": "#papper-id"
+        },
+        {
+          "include": "#papper-class"
+        },
+        {
+          "include": "#papper-attribute-boolean"
+        },
+        {
+          "include": "#papper-attribute-numeric"
+        },
+        {
+          "include": "#papper-attribute-double-quoted"
+        },
+        {
+          "include": "#papper-attribute-single-quoted"
+        },
+        {
+          "include": "#papper-attribute-unquoted"
+        },
+        {
+          "include": "#papper-bare-key"
+        }
+      ]
+    },
+    "papper-attributes-escaped": {
+      "patterns": [
+        {
+          "name": "meta.attribute.directive-type.papper",
+          "match": "(?<![\\w.-])(t)\\s*(=)\\s*(?:(\\\\\")((?:(?!\\\\\").)*)(\\\\\")|(')([^']*)(')|([^\\s\"'{}]+))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.directive.papper"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.papper"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.papper"
+            },
+            "4": {
+              "name": "entity.name.type.papper"
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.papper"
+            },
+            "6": {
+              "name": "punctuation.definition.string.begin.papper"
+            },
+            "7": {
+              "name": "entity.name.type.papper"
+            },
+            "8": {
+              "name": "punctuation.definition.string.end.papper"
+            },
+            "9": {
+              "name": "entity.name.type.papper"
+            }
+          }
+        },
+        {
+          "include": "#papper-id"
+        },
+        {
+          "include": "#papper-class"
+        },
+        {
+          "name": "meta.attribute.boolean.papper",
+          "match": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(?:(\\\\\")(true|false)(\\\\\")|(')(true|false)(')|(true|false)(?=[\\s}]))",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.papper"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.papper"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.papper"
+            },
+            "4": {
+              "name": "constant.language.boolean.papper"
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.papper"
+            },
+            "6": {
+              "name": "punctuation.definition.string.begin.papper"
+            },
+            "7": {
+              "name": "constant.language.boolean.papper"
+            },
+            "8": {
+              "name": "punctuation.definition.string.end.papper"
+            },
+            "9": {
+              "name": "constant.language.boolean.papper"
+            }
+          }
+        },
+        {
+          "name": "meta.attribute.numeric.papper",
+          "match": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(?:(\\\\\")(-?\\d+(?:\\.\\d+)?(?:\\s*lines?|pt|px|cm|mm|in|em|rem|%|ch)?)(\\\\\")|(')(-?\\d+(?:\\.\\d+)?(?:\\s*lines?|pt|px|cm|mm|in|em|rem|%|ch)?)(')|(-?\\d+(?:\\.\\d+)?(?:pt|px|cm|mm|in|em|rem|%|ch)?)(?=[\\s}]))",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.papper"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.papper"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.papper"
+            },
+            "4": {
+              "name": "constant.numeric.papper"
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.papper"
+            },
+            "6": {
+              "name": "punctuation.definition.string.begin.papper"
+            },
+            "7": {
+              "name": "constant.numeric.papper"
+            },
+            "8": {
+              "name": "punctuation.definition.string.end.papper"
+            },
+            "9": {
+              "name": "constant.numeric.papper"
+            }
+          }
+        },
+        {
+          "name": "meta.attribute.string.escaped.papper",
+          "begin": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(\\\\\")",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.other.attribute-name.papper"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.papper"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.papper"
+            }
+          },
+          "end": "(\\\\\")|(?=\")|(^\\s*$)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.papper"
+            }
+          },
+          "contentName": "string.quoted.double.papper",
+          "patterns": [
+            {
+              "include": "#papper-string-escapes"
+            }
+          ]
+        },
+        {
+          "include": "#papper-attribute-single-quoted"
+        },
+        {
+          "include": "#papper-attribute-unquoted"
+        },
+        {
+          "include": "#papper-bare-key"
+        }
+      ]
+    },
+    "papper-directive-type": {
+      "name": "meta.attribute.directive-type.papper",
+      "match": "(?<![\\w.-])(t)\\s*(=)\\s*(?:(\")([^\"\\r\\n]*)(\")|(')([^'\\r\\n]*)(')|([^\\s\"'{}]+))",
+      "captures": {
+        "1": {
+          "name": "keyword.control.directive.papper"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.papper"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.papper"
+        },
+        "4": {
+          "name": "entity.name.type.papper"
+        },
+        "5": {
+          "name": "punctuation.definition.string.end.papper"
+        },
+        "6": {
+          "name": "punctuation.definition.string.begin.papper"
+        },
+        "7": {
+          "name": "entity.name.type.papper"
+        },
+        "8": {
+          "name": "punctuation.definition.string.end.papper"
+        },
+        "9": {
+          "name": "entity.name.type.papper"
+        }
+      }
+    },
+    "papper-id": {
+      "match": "(?<![\\w.:-])(#)([\\w:.-]+)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.attribute.id.papper"
+        },
+        "2": {
+          "name": "entity.other.attribute-name.id.papper"
+        }
+      }
+    },
+    "papper-class": {
+      "match": "(?<![\\w.-])(\\.)([\\w-]+)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.attribute.class.papper"
+        },
+        "2": {
+          "name": "entity.name.class.papper"
+        }
+      }
+    },
+    "papper-attribute-boolean": {
+      "name": "meta.attribute.boolean.papper",
+      "match": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(?:(\")(true|false)(\")|(')(true|false)(')|(true|false)(?=[\\s}]))",
+      "captures": {
+        "1": {
+          "name": "entity.other.attribute-name.papper"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.papper"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.papper"
+        },
+        "4": {
+          "name": "constant.language.boolean.papper"
+        },
+        "5": {
+          "name": "punctuation.definition.string.end.papper"
+        },
+        "6": {
+          "name": "punctuation.definition.string.begin.papper"
+        },
+        "7": {
+          "name": "constant.language.boolean.papper"
+        },
+        "8": {
+          "name": "punctuation.definition.string.end.papper"
+        },
+        "9": {
+          "name": "constant.language.boolean.papper"
+        }
+      }
+    },
+    "papper-attribute-numeric": {
+      "name": "meta.attribute.numeric.papper",
+      "match": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(?:(\")(-?\\d+(?:\\.\\d+)?(?:\\s*lines?|pt|px|cm|mm|in|em|rem|%|ch)?)(\")|(')(-?\\d+(?:\\.\\d+)?(?:\\s*lines?|pt|px|cm|mm|in|em|rem|%|ch)?)(')|(-?\\d+(?:\\.\\d+)?(?:pt|px|cm|mm|in|em|rem|%|ch)?)(?=[\\s}]))",
+      "captures": {
+        "1": {
+          "name": "entity.other.attribute-name.papper"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.papper"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.papper"
+        },
+        "4": {
+          "name": "constant.numeric.papper"
+        },
+        "5": {
+          "name": "punctuation.definition.string.end.papper"
+        },
+        "6": {
+          "name": "punctuation.definition.string.begin.papper"
+        },
+        "7": {
+          "name": "constant.numeric.papper"
+        },
+        "8": {
+          "name": "punctuation.definition.string.end.papper"
+        },
+        "9": {
+          "name": "constant.numeric.papper"
+        }
+      }
+    },
+    "papper-attribute-double-quoted": {
+      "name": "meta.attribute.string.double.papper",
+      "begin": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.other.attribute-name.papper"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.papper"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.papper"
+        }
+      },
+      "end": "(\")|(^\\s*$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.papper"
+        }
+      },
+      "contentName": "string.quoted.double.papper",
+      "patterns": [
+        {
+          "include": "#papper-empty-span-escaped"
+        },
+        {
+          "include": "#papper-string-escapes"
+        }
+      ]
+    },
+    "papper-attribute-single-quoted": {
+      "name": "meta.attribute.string.single.papper",
+      "begin": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*(')",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.other.attribute-name.papper"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.papper"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.papper"
+        }
+      },
+      "end": "(')|(^\\s*$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.papper"
+        }
+      },
+      "contentName": "string.quoted.single.papper",
+      "patterns": [
+        {
+          "include": "#papper-empty-span"
+        },
+        {
+          "include": "#papper-string-escapes"
+        }
+      ]
+    },
+    "papper-attribute-unquoted": {
+      "name": "meta.attribute.unquoted.papper",
+      "match": "(?<![\\w.-])([\\w.-]+)\\s*(=)\\s*([^\\s\"'{}]+)",
+      "captures": {
+        "1": {
+          "name": "entity.other.attribute-name.papper"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.papper"
+        },
+        "3": {
+          "name": "string.unquoted.papper"
+        }
+      }
+    },
+    "papper-bare-key": {
+      "patterns": [
+        {
+          "match": "(?<![\\w.-])(t)(?=\\s*$|[\\s}])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.directive.papper"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w.-])([\\w.-]+)(?=\\s*$|[\\s}])",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.papper"
+            }
+          }
+        }
+      ]
+    },
+    "papper-string-escapes": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.papper",
+          "match": "\\\\."
+        },
+        {
+          "name": "constant.character.entity.papper",
+          "match": "&(?:[A-Za-z]+|#\\d+|#x[0-9A-Fa-f]+);"
+        }
+      ]
+    }
+  }
+}

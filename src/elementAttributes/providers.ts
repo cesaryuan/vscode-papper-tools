@@ -7,8 +7,12 @@ import { getAttributeGroups, type AttributeGroup } from "./parser";
 import { getAttributeSuggestions, getAttributeHoverEntries, type AttributeHelp, type AttributeHoverInfo } from "./model";
 
 /** Escapes descriptions from an executable export rather than enabling trusted Markdown commands. */
-function documentation(help: AttributeHelp): vscode.MarkdownString {
+function documentation(help: AttributeHelp, heading?: string): vscode.MarkdownString {
   const markdown = new vscode.MarkdownString();
+  if (heading) {
+    const safeHeading = heading.replace(/`/g, "\\`");
+    markdown.appendMarkdown(`\`${safeHeading}\`\n\n`);
+  }
   markdown.appendText(localizeDescription(help.description));
   if (help.targets.length) markdown.appendText(t("\n\nOutput formats: {0}", help.targets.join(", ")));
   if (help.values.length) markdown.appendText(t("\n\nValues / examples: {0}", help.values.map((value) => JSON.stringify(value)).join(", ")));
@@ -73,7 +77,7 @@ export class ElementAttributeProvider implements vscode.CompletionItemProvider, 
     const offset = document.offsetAt(position);
     const entry = this.parsed(document).hovers.filter((entry) => entry.start <= offset && offset < entry.end)
       .sort((a, b) => (a.end - a.start) - (b.end - b.start))[0];
-    return entry ? new vscode.Hover(documentation(entry),
+    return entry ? new vscode.Hover(documentation(entry, entry.heading ?? entry.label),
       new vscode.Range(document.positionAt(entry.start), document.positionAt(entry.end))) : undefined;
   }
 }

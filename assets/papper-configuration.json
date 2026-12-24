@@ -507,30 +507,6 @@
                 "false"
               ]
             },
-            "gridCharSpacing": {
-              "description": "网格字符宽度的增量，可为负长度",
-              "valueType": "length",
-              "suggestions": [
-                "-0.8pt"
-              ]
-            },
-            "gridLinePitch": {
-              "description": "网格行距，须为正长度",
-              "valueType": "length",
-              "suggestions": [
-                "18pt"
-              ]
-            },
-            "gridType": {
-              "description": "本节 Word 文档网格，default 关闭网格",
-              "valueType": "string",
-              "values": [
-                "default",
-                "lines",
-                "linesAndChars",
-                "snapToChars"
-              ]
-            },
             "header": {
               "description": "后续节的独立页眉 Markdown；空字符串清空页眉，可包含 []{t=\"pageNum\"} 或日期域",
               "valueType": "string",
@@ -678,7 +654,7 @@
       }
     },
     "emptySpan": {
-      "description": "DOCX 原生插入指令；使用空 Span []{t=\"类型\"}，类型与属性名区分大小写，其他输出格式移除此指令",
+      "description": "空 Span 指令 []{t=\"类型\"}；类型与属性名区分大小写。除 t=\"meta\" 与 t=\"include\" 在 DOCX、HTML、LaTeX 均生效外，其余为 DOCX 原生插入指令，其他输出格式移除",
       "targets": [
         "docx"
       ],
@@ -720,6 +696,35 @@
               "suggestions": [
                 "",
                 "1"
+              ]
+            }
+          }
+        },
+        "include": {
+          "description": "在当前位置递归引入另一个 Markdown 文件（须独占一行，自动剥离被引用文件的 YAML 头部并改写相对图片与 Visio 路径）；适用于 DOCX、HTML、LaTeX",
+          "targets": [
+            "docx",
+            "html",
+            "latex"
+          ],
+          "properties": {
+            "heading-offset": {
+              "description": "可选，整数，整体调整被引入文件的标题级数（如 1 表示一级标题降为二级，默认 0）",
+              "valueType": "integer",
+              "suggestions": [
+                "0",
+                "1",
+                "-1"
+              ]
+            },
+            "path": {
+              "description": "必填，相对当前 Markdown 文件目录的子文件路径",
+              "valueType": "string",
+              "suggestions": [
+                "chapters/01-intro.md"
+              ],
+              "aliases": [
+                "src"
               ]
             }
           }
@@ -772,6 +777,39 @@
                 "List of Tables",
                 "表目录",
                 ""
+              ]
+            }
+          }
+        },
+        "meta": {
+          "description": "引用稿件 YAML 头部或 style.yml（pandocMetadata）中的元数据变量；支持点分路径与 0 起始数组索引，适用于 DOCX、HTML、LaTeX 及 DOCX 页眉页脚",
+          "targets": [
+            "docx",
+            "html",
+            "latex"
+          ],
+          "properties": {
+            "default": {
+              "description": "可选，目标元数据缺失或为空时的纯文本回退值；空字符串表示静默省略",
+              "valueType": "string",
+              "suggestions": [
+                "",
+                "Draft"
+              ]
+            },
+            "key": {
+              "description": "必填，元数据字段名或点分路径（如 title、project.code、authors.0.name）",
+              "valueType": "string",
+              "suggestions": [
+                "title"
+              ]
+            },
+            "sep": {
+              "description": "可选，当目标元数据为列表时的拼接分隔符，默认 \", \"",
+              "valueType": "string",
+              "suggestions": [
+                ", ",
+                "、"
               ]
             }
           }
@@ -902,30 +940,6 @@
               "values": [
                 "true",
                 "false"
-              ]
-            },
-            "gridCharSpacing": {
-              "description": "网格字符宽度的增量，可为负长度",
-              "valueType": "length",
-              "suggestions": [
-                "-0.8pt"
-              ]
-            },
-            "gridLinePitch": {
-              "description": "网格行距，须为正长度",
-              "valueType": "length",
-              "suggestions": [
-                "18pt"
-              ]
-            },
-            "gridType": {
-              "description": "本节 Word 文档网格，default 关闭网格",
-              "valueType": "string",
-              "values": [
-                "default",
-                "lines",
-                "linesAndChars",
-                "snapToChars"
               ]
             },
             "header": {
@@ -1204,7 +1218,7 @@
       ],
       "properties": {
         "alignment": {
-          "description": "DOCX 表格在页面中的水平对齐",
+          "description": "表格在页面中的水平对齐",
           "valueType": "string",
           "values": [
             "left",
@@ -1215,12 +1229,13 @@
             "align"
           ],
           "targets": [
-            "docx"
+            "docx",
+            "html"
           ],
           "docxMetadata": true
         },
         "autofit": {
-          "description": "DOCX 表格列宽模式：fixed 固定列宽，content 按内容调整，window 按页面宽度调整",
+          "description": "表格列宽模式：fixed 固定列宽，content 按内容调整，window 按页面宽度调整",
           "valueType": "string",
           "values": [
             "fixed",
@@ -1228,7 +1243,8 @@
             "window"
           ],
           "targets": [
-            "docx"
+            "docx",
+            "html"
           ],
           "docxMetadata": true
         },
@@ -1355,7 +1371,8 @@
             "column-widths"
           ],
           "targets": [
-            "docx"
+            "docx",
+            "html"
           ],
           "docxMetadata": true
         },
@@ -1536,7 +1553,7 @@
           "docxMetadata": true
         },
         "row_height": {
-          "description": "DOCX 表格行高，支持 cm、mm、in、pt",
+          "description": "表格最小行高，支持 cm、mm、in、pt",
           "valueType": "length",
           "suggestions": [
             "0.8cm"
@@ -1546,7 +1563,8 @@
             "row-height"
           ],
           "targets": [
-            "docx"
+            "docx",
+            "html"
           ],
           "docxMetadata": true
         },
@@ -1562,7 +1580,7 @@
           ]
         },
         "width": {
-          "description": "DOCX 表格首选总宽度，支持长度、百分比或 auto，可与 autofit 配合调整列宽",
+          "description": "表格首选总宽度，支持长度、百分比或 auto，可与 autofit 配合调整列宽",
           "valueType": "string",
           "suggestions": [
             "100%",
@@ -1570,7 +1588,8 @@
             "auto"
           ],
           "targets": [
-            "docx"
+            "docx",
+            "html"
           ],
           "docxMetadata": true
         }
@@ -1790,7 +1809,7 @@
           ]
         },
         "docxBalanceCharacterWidths": {
-          "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+          "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排间距；省略时中文默认开启、英文默认关闭",
           "type": [
             "boolean",
             "null"
@@ -2478,7 +2497,7 @@
               ]
             },
             "docxBalanceCharacterWidths": {
-              "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+              "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排间距；省略时中文默认开启、英文默认关闭",
               "type": [
                 "boolean",
                 "null"
@@ -3795,7 +3814,7 @@
               ]
             },
             "docxBalanceCharacterWidths": {
-              "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+              "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排间距；省略时中文默认开启、英文默认关闭",
               "type": [
                 "boolean",
                 "null"
@@ -4483,7 +4502,7 @@
                   ]
                 },
                 "docxBalanceCharacterWidths": {
-                  "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排与网格换行，省略时沿用参考文档",
+                  "description": "Word 平衡单字节和双字节字符宽度，影响中英文混排间距；省略时中文默认开启、英文默认关闭",
                   "type": [
                     "boolean",
                     "null"

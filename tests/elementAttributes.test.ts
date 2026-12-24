@@ -139,3 +139,56 @@ test("older exports retain working attribute help and malformed new exports cann
     assert.equal(api.contract.getElementAttributeCatalog(), original);
   }
 });
+
+test("directive opener and nested attribute hovers follow VS Code language with full bilingual coverage", () => {
+  const fs = require("node:fs") as typeof import("node:fs");
+  const path = require("node:path") as typeof import("node:path");
+  const root = path.resolve(__dirname, "..");
+  const chineseBundle = JSON.parse(fs.readFileSync(path.join(root, "l10n/bundle.l10n.zh-cn.json"), "utf8")) as Record<string, string>;
+  const sample = '[]{t="sectionBreak" pageStart="1" headerDefault=\'[]{t="field" instruction="STYLEREF 1" result="摘 要"}\'}';
+
+  const hoverText = (locale: "en" | "zh-cn", offset: number) => {
+    const modules = new SourceModuleFixture({ vscode: {} });
+    const localization = modules.load<typeof import("../src/localization")>("src/localization.ts");
+    localization.configureLocalization(locale === "zh-cn" ? chineseBundle : {}, locale);
+    const localized = modules.load<typeof import("../src/localizedDescriptions")>("src/localizedDescriptions.ts");
+    const model = modules.load<typeof import("../src/elementAttributes/model")>("src/elementAttributes/model.ts");
+    const entry = model.getAttributeHoverEntries(sample)
+      .filter((item) => item.start <= offset && offset < item.end)
+      .sort((a, b) => (a.end - a.start) - (b.end - b.start))[0];
+    assert(entry, `Expected hover entry at offset ${offset}`);
+    return { heading: entry.heading, text: localized.localizeDescription(entry.description) };
+  };
+
+  // Hovering on []{ shows the directive overview; hovering inside nested field shows the inner attribute.
+  const openerEn = hoverText("en", 1);
+  const openerZh = hoverText("zh-cn", 1);
+  assert.equal(openerEn.heading, '[]{t="sectionBreak"}');
+  assert(/section break/i.test(openerEn.text) && !/[\u4e00-\u9fff]/.test(openerEn.text));
+  assert(openerZh.text.includes("分节符"));
+
+  const innerOffset = sample.indexOf("instruction") + 2;
+  const innerEn = hoverText("en", innerOffset);
+  const innerZh = hoverText("zh-cn", innerOffset);
+  assert.equal(innerEn.heading, "instruction");
+  assert(/Word field instruction/i.test(innerEn.text) && !/[\u4e00-\u9fff]/.test(innerEn.text));
+  assert(innerZh.text.includes("Word 域指令"));
+
+  // Every bundled Papper description must have both English and Simplified Chinese translations.
+  const contract = JSON.parse(fs.readFileSync(path.join(root, "assets/papper-configuration.json"), "utf8")) as unknown;
+  const schemaDescriptions = JSON.parse(fs.readFileSync(path.join(root, "src/schemaDescriptions.json"), "utf8")) as Record<string, string>;
+  const descriptions = new Set<string>();
+  const collect = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach(collect); return; }
+    const record = node as Record<string, unknown>;
+    if (typeof record.description === "string") descriptions.add(record.description);
+    Object.values(record).forEach(collect);
+  };
+  collect(contract);
+  for (const desc of descriptions) {
+    const en = schemaDescriptions[desc];
+    assert(en, `Missing English translation in src/schemaDescriptions.json for: ${desc}`);
+    assert(chineseBundle[en], `Missing Chinese l10n entry in l10n/bundle.l10n.zh-cn.json for: ${en}`);
+  }
+});
